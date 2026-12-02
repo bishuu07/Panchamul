@@ -2,46 +2,55 @@
 
 {% block content %}
 
-<h2>Company Staff</h2>
+<div class="card-box">
 
-<a
-    href="{% url 'staff_create' %}"
-    class="btn btn-success mb-3"
->
-    Add Staff
-</a>
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3 class="mb-0">Company Staff</h3>
+        <a href="{% url 'staff_create' %}" class="btn btn-success">Add Staff</a>
+    </div>
 
-<table class="table table-bordered">
+    <div class="table-responsive">
+    <table class="table table-bordered table-hover align-middle">
+        <thead class="table-light">
+        <tr>
+            <th>Name</th>
+            <th>Username</th>
+            <th>Email</th>
+            <th>Phone</th>
+            <th>Login</th>
+            <th></th>
+        </tr>
+        </thead>
+        <tbody>
+        {% for staff in staffs %}
+        <tr>
+            <td>{{ staff.get_full_name|default:"-" }}</td>
+            <td>{{ staff.username }}</td>
+            <td>{{ staff.email|default:"-" }}</td>
+            <td>{{ staff.phone|default:"-" }}</td>
+            <td>{% if staff.is_active %}<span class="badge bg-success">Active</span>{% else %}<span class="badge bg-secondary">Disabled</span>{% endif %}</td>
+            <td class="text-nowrap">
+                <a href="{% url 'staff_edit' staff.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
+                <a href="{% url 'permission_edit' staff.pk %}" class="btn btn-sm btn-outline-secondary">Permissions</a>
+                <form method="post" action="{% url 'staff_toggle_active' staff.pk %}" class="d-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{% url 'staff_list' %}">
+                    <button class="btn btn-sm btn-outline-warning">{% if staff.is_active %}Disable{% else %}Enable{% endif %}</button>
+                </form>
+                <form method="post" action="{% url 'staff_delete' staff.pk %}" class="d-inline"
+                      onsubmit="return confirm('Delete {{ staff.username }}? Their login and permissions are removed. Records they entered stay.')">
+                    {% csrf_token %}
+                    <button class="btn btn-sm btn-outline-danger">Delete</button>
+                </form>
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="text-center text-muted">No staff yet.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
 
-<tr>
-
-    <th>Name</th>
-
-    <th>Username</th>
-
-    <th>Email</th>
-
-</tr>
-
-{% for staff in staffs %}
-
-<tr>
-
-    <td>
-
-        {{ staff.first_name }}
-        {{ staff.last_name }}
-
-    </td>
-
-    <td>{{ staff.username }}</td>
-
-    <td>{{ staff.email }}</td>
-
-</tr>
-
-{% endfor %}
-
-</table>
+</div>
 
 {% endblock %}

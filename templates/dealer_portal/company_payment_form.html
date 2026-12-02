@@ -26,6 +26,10 @@
     </div>
 
 
+    <div class="alert alert-info">
+        The company will check and confirm this payment. It is added to your company ledger once confirmed.
+    </div>
+
     <form method="post">
 
         {% csrf_token %}
@@ -82,9 +86,9 @@
                     Payment Method
                 </label>
 
-                {{ form.payment_method }}
+                {{ form.payment_mode }}
 
-                {% for error in form.payment_method.errors %}
+                {% for error in form.payment_mode.errors %}
                     <div class="text-danger small">
                         {{ error }}
                     </div>

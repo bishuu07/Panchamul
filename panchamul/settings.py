@@ -11,27 +11,51 @@ https://docs.djangoproject.com/en/6.0/ref/settings/
 """
 
 from pathlib import Path
-
+import os  # noqa: E402
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+def _load_env_file(path):
+    import os
+
+    if not path.exists():
+        return
+
+    for line in path.read_text(encoding='utf-8').splitlines():
+        line = line.strip()
+        if not line or line.startswith('#') or '=' not in line:
+            continue
+        key, value = line.split('=', 1)
+        os.environ.setdefault(key.strip(), value.strip().strip('"\''))
+
+
+_load_env_file(BASE_DIR / '.env')
+
 
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-(d9jk7dd$j%apxq+x6xrs+z@0)lp0*g^m@owhu!+soript-)zg'
+SECRET_KEY = os.environ.get('SECRET_KEY', 'poiuyfd')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.environ.get('DEBUG', 'False').lower() in ('1', 'true', 'yes')
 
-ALLOWED_HOSTS = [
-    "flexuosely-unreprimanding-patrica.ngrok-free.dev",
-    "localhost",
-    "127.0.0.1",
-]
-CSRF_TRUSTED_ORIGINS = [
-    "https://flexuosely-unreprimanding-patrica.ngrok-free.dev",]
+
+def _env_list(name, default):
+    """Comma-separated env var -> list, e.g. ALLOWED_HOSTS=localhost,127.0.0.1"""
+    return [v.strip() for v in os.environ.get(name, default).split(',') if v.strip()]
+
+
+ALLOWED_HOSTS = _env_list(
+    'ALLOWED_HOSTS',
+    'localhost,127.0.0.1,flexuosely-unreprimanding-patrica.ngrok-free.dev',
+)
+CSRF_TRUSTED_ORIGINS = _env_list(
+    'CSRF_TRUSTED_ORIGINS',
+    'https://flexuosely-unreprimanding-patrica.ngrok-free.dev',
+)
 
 
 # Application definition
@@ -52,6 +76,9 @@ INSTALLED_APPS = [
     'dashboard',
     'dealer_portal',
     'expenses',
+    'branding',
+    'fiscal',
+    'django.contrib.humanize',
 ]
 
 MIDDLEWARE = [
@@ -61,6 +88,7 @@ MIDDLEWARE = [
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
+    'fiscal.middleware.FiscalYearMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
@@ -78,6 +106,8 @@ TEMPLATES = [
                 'django.contrib.messages.context_processors.messages',
 
                 'accounts.context_processors.user_permissions',
+                'website.context_processors.website',
+                'fiscal.context_processors.fiscal_year',
             ],
         },
     },
@@ -92,7 +122,7 @@ WSGI_APPLICATION = 'panchamul.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        'NAME': BASE_DIR / 'db1.sqlite3',
     }
 }
 
@@ -138,7 +168,45 @@ AUTH_USER_MODEL = 'accounts.User'
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
+# Database / fiscal year backups (not web-served; downloaded by super admin).
+BACKUP_DIR = BASE_DIR / "backups"
+
 
 TIME_ZONE = 'Asia/Kathmandu'
 
 USE_TZ = True
+
+
+
+# =====================================================
+# EMAIL (Gmail SMTP)
+# =====================================================
+#
+# The Gmail app password is read from the GMAIL_APP_PASSWORD environment
+# variable, or from a .env file next to manage.py (git-ignored), e.g.:
+#
+#     GMAIL_APP_PASSWORD=abcd efgh ijkl mnop
+#
+# Without it, emails are printed to the runserver console instead.
+
+
+
+
+
+EMAIL_HOST_USER = os.environ.get('GMAIL_ADDRESS', 'bishalregmi7565@gmail.com')
+
+# Google shows app passwords in groups of four; spaces are not part of it.
+EMAIL_HOST_PASSWORD = os.environ.get('GMAIL_APP_PASSWORD', '').replace(' ', '')
+
+DEFAULT_FROM_EMAIL = f'Panchamul ERP <{EMAIL_HOST_USER}>'
+
+if EMAIL_HOST_PASSWORD:
+    EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+    EMAIL_HOST = 'smtp.gmail.com'
+    EMAIL_PORT = 587
+    EMAIL_USE_TLS = True
+    EMAIL_TIMEOUT = 20
+else:
+    EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+
+LOGIN_URL = 'login'

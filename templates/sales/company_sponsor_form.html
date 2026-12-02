@@ -1,0 +1,54 @@
+{% extends 'dashboard/base.html' %}
+
+{% block content %}
+
+<div class="card-box" style="max-width: 720px;">
+
+    <h3>{{ title }}</h3>
+    <p class="text-muted small mb-3">
+        The quantity is taken out of finished-goods stock and shown in the stock ledger as "Sponsorship".
+        {% if sponsor %}Changing the quantity or product only moves the difference.{% endif %}
+    </p>
+
+    {% include 'partials/form_errors.html' %}
+
+    <form method="post">
+        {% csrf_token %}
+
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label">Date</label>
+                {{ form.sponsor_date }}
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">Product</label>
+                {{ form.product }}
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">Quantity</label>
+                {{ form.quantity }}
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">Customer <span class="text-muted small">(optional)</span></label>
+                {{ form.customer }}
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">Given to</label>
+                {{ form.recipient }}
+                <div class="form-text">Event, club, school or person. Needed if no customer is picked.</div>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">Purpose</label>
+                {{ form.purpose }}
+            </div>
+        </div>
+
+        <div class="mt-4">
+            <button class="btn btn-primary">Save</button>
+            <a href="{% url 'company_sponsor_list' %}" class="btn btn-outline-secondary">Cancel</a>
+        </div>
+    </form>
+
+</div>
+
+{% endblock %}

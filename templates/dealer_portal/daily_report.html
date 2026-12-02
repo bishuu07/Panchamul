@@ -1,0 +1,91 @@
+{% extends 'dashboard/dealer_base.html' %}
+
+{% block content %}
+
+<style>
+    .dr-head { display:flex; justify-content:space-between; align-items:flex-end; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
+    .dr-head h3 { margin:0; font-weight:700; }
+    .dr-tools { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+    .dr-frame { width:100%; border:0; border-radius:12px; background:#f3f4f6; min-height:600px; display:block; }
+    .dr-side .panel { background:#fff; border:1px solid #e5e7eb; border-radius:12px; padding:14px 16px; margin-bottom:14px; }
+    .dr-side h6 { font-weight:700; }
+    .dr-log { font-size:.85rem; }
+    .dr-log li { padding:6px 0; border-bottom:1px solid #f3f4f6; list-style:none; }
+    .dr-log ul { padding:0; margin:0; }
+</style>
+
+<div class="dr-head">
+    <div>
+        <h3>Daily Report</h3>
+        <small class="text-muted">This is exactly what is emailed when the last vehicle dispatch of a day is closed.</small>
+    </div>
+    <div class="dr-tools">
+        <form method="get" class="d-flex gap-2">
+            <input type="date" name="date" value="{{ day|date:'Y-m-d' }}" class="form-control form-control-sm" onchange="this.form.submit()">
+        </form>
+        {% if not dealer_read_only %}
+        <form method="post" onsubmit="return confirm('Email the report for {{ day|date:"d M Y" }} now?')">
+            {% csrf_token %}
+            <input type="hidden" name="date" value="{{ day|date:'Y-m-d' }}">
+            <button class="btn btn-primary btn-sm" {% if not recipients %}disabled title="No report emails set"{% endif %}>
+                <i class="bi bi-envelope"></i> Email this report
+            </button>
+        </form>
+        {% endif %}
+    </div>
+</div>
+
+<div class="row g-3">
+
+    <div class="col-12 col-xl-8">
+        <iframe class="dr-frame" id="reportFrame" title="Daily report" srcdoc="{{ email_html }}"></iframe>
+    </div>
+
+    <div class="col-12 col-xl-4 dr-side">
+
+        <div class="panel">
+            <h6>Sent to</h6>
+            {% if recipients %}
+                <ul class="mb-0 ps-3">{% for e in recipients %}<li>{{ e }}</li>{% endfor %}</ul>
+            {% else %}
+                <p class="text-danger mb-0 small">No report emails are set. The company admin adds them on the dealer's edit page.</p>
+            {% endif %}
+        </div>
+
+        <div class="panel dr-log">
+            <h6>Recent emails</h6>
+            <ul>
+            {% for log in logs %}
+                <li>
+                    {% if log.status == 'SENT' %}<span class="badge bg-success">Sent</span>
+                    {% elif log.status == 'FAILED' %}<span class="badge bg-danger">Failed</span>
+                    {% else %}<span class="badge bg-secondary">Not sent</span>{% endif %}
+                    Report for <strong>{{ log.report_date|date:"d M Y" }}</strong>
+                    <div class="text-muted small">
+                        {{ log.created_at|date:"d M, H:i" }} · {{ log.get_trigger_display }}{% if log.sent_by %} · {{ log.sent_by }}{% endif %}
+                        {% if log.status == 'NO_RECIPIENTS' %}· no emails set{% endif %}
+                    </div>
+                    {% if log.error %}<div class="text-danger small">{{ log.error|truncatechars:140 }}</div>{% endif %}
+                </li>
+            {% empty %}
+                <li class="text-muted">No reports emailed yet.</li>
+            {% endfor %}
+            </ul>
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+(function () {
+    var frame = document.getElementById('reportFrame');
+    function fit() {
+        try { frame.style.height = (frame.contentWindow.document.documentElement.scrollHeight + 4) + 'px'; } catch (e) {}
+    }
+    frame.addEventListener('load', fit);
+    window.addEventListener('resize', fit);
+})();
+</script>
+
+{% endblock %}

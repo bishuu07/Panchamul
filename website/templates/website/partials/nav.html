@@ -1,0 +1,51 @@
+{% load static %}<a class="skip-link" href="#main">Skip to content</a>
+<nav class="navbar navbar-expand-lg site-nav" aria-label="Main navigation">
+  <div class="container position-relative">
+
+    <button class="navbar-toggler order-1" type="button" data-bs-toggle="collapse" data-bs-target="#siteNav" aria-controls="siteNav" aria-expanded="false" aria-label="Toggle navigation">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+
+    <!-- logo: mobile / tablet -->
+    <a class="navbar-brand mx-auto order-2 d-lg-none" href="{% url 'website:home' %}">
+      <img class="brand-logo" src="{% static 'website/images/logo.webp' %}" alt="{{ company.company_name }} home">
+    </a>
+
+    <div class="collapse navbar-collapse order-3 align-items-lg-center" id="siteNav">
+
+      <ul class="navbar-nav justify-content-lg-end" style="flex:1 1 0">
+        <li class="nav-item">
+          <a class="nav-link{% if active == 'home' %} active" aria-current="page{% endif %}" href="{% url 'website:home' %}">Home</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link{% if active == 'about' %} active" aria-current="page{% endif %}" href="{% url 'website:about' %}">About Us</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link{% if active == 'services' %} active" aria-current="page{% endif %}" href="{% url 'website:services' %}">Our Services</a>
+        </li>
+      </ul>
+
+      <!-- logo: desktop, centred -->
+      <a class="navbar-brand d-none d-lg-block" style="margin:0 1.6rem" href="{% url 'website:home' %}">
+        <img class="brand-logo" src="{% static 'website/images/logo.webp' %}" alt="{{ company.company_name }} home">
+      </a>
+
+      <ul class="navbar-nav justify-content-lg-start align-items-lg-center" style="flex:1 1 0">
+        <li class="nav-item">
+          <a class="nav-link{% if active == 'branding' %} active" aria-current="page{% endif %}" href="{% url 'branding:apply' %}">Custom Branding</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link{% if active == 'contact' %} active" aria-current="page{% endif %}" href="{% url 'website:contact' %}">Contact Us</a>
+        </li>
+        <li class="nav-item">
+          {% if user.is_authenticated %}
+            <a class="nav-link login-link" href="{% url 'login' %}"><i class="bi bi-speedometer2 me-1"></i> Dashboard</a>
+          {% else %}
+            <a class="nav-link login-link" href="{% url 'login' %}"><i class="bi bi-box-arrow-in-right me-1"></i> Login</a>
+          {% endif %}
+        </li>
+      </ul>
+
+    </div>
+  </div>
+</nav>

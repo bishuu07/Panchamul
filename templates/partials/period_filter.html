@@ -1,0 +1,33 @@
+{% comment %}
+Date range filter used on lists and reports.
+Context: period = (date_from, date_to); optional `keep` (dict of extra GET
+params to preserve) and `export` (true to show a CSV button).
+{% endcomment %}
+<form method="get" class="row g-2 align-items-end mb-3 period-filter">
+    {% for key, value in request.GET.items %}
+        {% if key != 'from' and key != 'to' and key != 'export' %}
+            <input type="hidden" name="{{ key }}" value="{{ value }}">
+        {% endif %}
+    {% endfor %}
+    <div class="col-auto">
+        <label class="form-label small text-muted mb-0">From</label>
+        <input type="date" name="from" class="form-control form-control-sm" value="{{ period.0|date:'Y-m-d' }}">
+    </div>
+    <div class="col-auto">
+        <label class="form-label small text-muted mb-0">To</label>
+        <input type="date" name="to" class="form-control form-control-sm" value="{{ period.1|date:'Y-m-d' }}">
+    </div>
+    <div class="col-auto">
+        <button class="btn btn-sm btn-primary"><i class="bi bi-funnel"></i> Apply</button>
+        <a href="{{ request.path }}?{% for key, value in request.GET.items %}{% if key != 'from' and key != 'to' and key != 'export' %}{{ key }}={{ value|urlencode }}&{% endif %}{% endfor %}"
+           class="btn btn-sm btn-outline-secondary">Whole FY {{ selected_fiscal_year.name }}</a>
+    </div>
+    {% if export %}
+    <div class="col-auto ms-auto">
+        <a class="btn btn-sm btn-outline-success"
+           href="?{% for key, value in request.GET.items %}{% if key != 'export' %}{{ key }}={{ value|urlencode }}&{% endif %}{% endfor %}export=csv">
+            <i class="bi bi-filetype-csv"></i> Export CSV
+        </a>
+    </div>
+    {% endif %}
+</form>

@@ -6,6 +6,8 @@
 
     <h3>Sales Return</h3>
 
+    {% include 'partials/form_errors.html' %}
+
     {% if error %}
     <div class="alert alert-danger">
         {{ error }}

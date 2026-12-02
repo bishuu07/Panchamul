@@ -88,6 +88,17 @@ class WebsiteProduct(models.Model):
 
 class WebsiteGallery(models.Model):
 
+    CATEGORY_CHOICES = (
+        ("GALLERY", "Gallery (home page grid)"),
+        ("CERTIFICATE", "Certificate (home page certifications)"),
+    )
+
+    category = models.CharField(
+        max_length=20,
+        choices=CATEGORY_CHOICES,
+        default="GALLERY"
+    )
+
     title = models.CharField(
         max_length=200,
         blank=True
@@ -148,7 +159,3 @@ class ContactInquiry(models.Model):
 
     def __str__(self):
         return f"{self.name} - {self.phone}"
-
-
-
-    

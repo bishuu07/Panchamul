@@ -1,0 +1,71 @@
+{% extends 'dashboard/base.html' %}
+
+{% block content %}
+
+<div class="card-box">
+    <h3>Inventory Reports</h3>
+    <p class="text-muted">
+        Reports cover <strong>FY {{ fy.name }}</strong> ({{ fy.start_date }} to {{ fy.end_date }}) by default.
+        Change the year from the top bar, or pick dates inside each report. Every report can be exported to CSV (Excel).
+    </p>
+
+    <div class="row g-3">
+        <div class="col-md-6 col-lg-4">
+            <a href="{% url 'reports:stock_summary' %}?type=PRODUCT" class="report-tile">
+                <i class="bi bi-box-seam"></i><strong>Finished Goods Stock Summary</strong>
+                <span>Opening, production, dispatch, sales, returns and closing stock per product.</span>
+            </a>
+        </div>
+        <div class="col-md-6 col-lg-4">
+            <a href="{% url 'reports:stock_summary' %}?type=MATERIAL" class="report-tile">
+                <i class="bi bi-boxes"></i><strong>Raw Material Stock Summary</strong>
+                <span>Opening, purchases, issues, returns and closing stock per material.</span>
+            </a>
+        </div>
+        <div class="col-md-6 col-lg-4">
+            <a href="{% url 'reports:purchases' %}" class="report-tile">
+                <i class="bi bi-cart-check"></i><strong>Purchase Report</strong>
+                <span>Quantity, amount and average rate per material; spend per supplier.</span>
+            </a>
+        </div>
+        <div class="col-md-6 col-lg-4">
+            <a href="{% url 'reports:production' %}" class="report-tile">
+                <i class="bi bi-gear-wide-connected"></i><strong>Production &amp; Consumption</strong>
+                <span>Output and wastage per product; materials issued, returned and consumed.</span>
+            </a>
+        </div>
+        <div class="col-md-6 col-lg-4">
+            <a href="{% url 'reports:dispatch' %}" class="report-tile">
+                <i class="bi bi-truck"></i><strong>Dispatch Report</strong>
+                <span>Quantity and value sent to each dealer, received and damaged.</span>
+            </a>
+        </div>
+        <div class="col-md-6 col-lg-4">
+            <a href="{% url 'reports:dealer_stock' %}" class="report-tile">
+                <i class="bi bi-shop"></i><strong>Dealer Stock</strong>
+                <span>Current stock held by every dealer, product by product.</span>
+            </a>
+        </div>
+        <div class="col-md-6 col-lg-4">
+            <a href="{% url 'reports:low_stock' %}" class="report-tile">
+                <i class="bi bi-exclamation-triangle"></i><strong>Low Stock</strong>
+                <span>Items at or below their minimum stock level.</span>
+            </a>
+        </div>
+        <div class="col-md-6 col-lg-4">
+            <a href="{% url 'stock_ledger' %}" class="report-tile">
+                <i class="bi bi-journal-text"></i><strong>Stock Ledger</strong>
+                <span>Every movement of a single item with a running balance.</span>
+            </a>
+        </div>
+    </div>
+</div>
+
+<style>
+.report-tile{display:flex;flex-direction:column;gap:.25rem;height:100%;padding:1rem 1.1rem;border:1px solid #e3eaf1;border-radius:10px;color:inherit;text-decoration:none;transition:.2s}
+.report-tile:hover{border-color:#0EA5E9;box-shadow:0 4px 14px rgba(14,165,233,.15)}
+.report-tile i{font-size:1.6rem;color:#0EA5E9}
+.report-tile span{font-size:.85rem;color:#6c757d}
+</style>
+
+{% endblock %}

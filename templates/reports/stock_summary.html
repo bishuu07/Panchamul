@@ -1,0 +1,72 @@
+{% extends 'dashboard/base.html' %}
+
+{% block content %}
+
+<div class="card-box">
+
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+        <h3 class="mb-0">{% if item_type == 'PRODUCT' %}Finished Goods{% else %}Raw Material{% endif %} Stock Summary</h3>
+        <div class="btn-group btn-group-sm">
+            <a href="?type=PRODUCT{% if request.GET.from %}&from={{ request.GET.from }}&to={{ request.GET.to }}{% endif %}"
+               class="btn {% if item_type == 'PRODUCT' %}btn-primary{% else %}btn-outline-primary{% endif %}">Finished goods</a>
+            <a href="?type=MATERIAL{% if request.GET.from %}&from={{ request.GET.from }}&to={{ request.GET.to }}{% endif %}"
+               class="btn {% if item_type == 'MATERIAL' %}btn-primary{% else %}btn-outline-primary{% endif %}">Raw materials</a>
+        </div>
+    </div>
+    <p class="text-muted small mb-2">{{ date_from }} to {{ date_to }}. Opening = stock at the start of the period; closing = stock at its end.</p>
+
+    {% include 'partials/period_filter.html' with export=True %}
+
+    <div class="table-responsive">
+    <table class="table table-sm table-bordered table-hover align-middle">
+        <thead class="table-light">
+        <tr>
+            <th rowspan="2">Item</th>
+            <th rowspan="2" class="text-end">Opening</th>
+            <th colspan="{{ in_labels|length }}" class="text-center table-success">In</th>
+            <th colspan="{{ out_labels|length }}" class="text-center table-danger">Out</th>
+            <th rowspan="2" class="text-end">Adjustment</th>
+            <th rowspan="2" class="text-end">Closing</th>
+            <th rowspan="2"></th>
+        </tr>
+        <tr>
+            {% for l in in_labels %}<th class="text-end small">{{ l }}</th>{% endfor %}
+            {% for l in out_labels %}<th class="text-end small">{{ l }}</th>{% endfor %}
+        </tr>
+        </thead>
+        <tbody>
+        {% for r in rows %}
+        <tr>
+            <td>
+                {{ r.item.name }} <small class="text-muted">{{ r.item.unit }}</small>
+                {% if r.low %}<span class="badge bg-danger ms-1">Low</span>{% endif %}
+            </td>
+            <td class="text-end">{{ r.opening }}</td>
+            {% for v in r.ins %}<td class="text-end text-success">{{ v }}</td>{% endfor %}
+            {% for v in r.outs %}<td class="text-end text-danger">{{ v }}</td>{% endfor %}
+            <td class="text-end">{{ r.adjustment }}</td>
+            <td class="text-end fw-bold">{{ r.closing }}</td>
+            <td><a href="{% url 'stock_ledger' %}?item={{ item_type }}:{{ r.item.pk }}&from={{ date_from|date:'Y-m-d' }}&to={{ date_to|date:'Y-m-d' }}" class="small">Ledger</a></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="{{ col_count }}" class="text-center text-muted">No items.</td></tr>
+        {% endfor %}
+        </tbody>
+        <tfoot class="fw-bold">
+        <tr>
+            <td>Total</td>
+            <td class="text-end">{{ totals.opening|default:0 }}</td>
+            <td colspan="{{ in_labels|length }}" class="text-end text-success">{{ totals.total_in|default:0 }}</td>
+            <td colspan="{{ out_labels|length }}" class="text-end text-danger">{{ totals.total_out|default:0 }}</td>
+            <td class="text-end">{{ totals.adjustment|default:0 }}</td>
+            <td class="text-end">{{ totals.closing|default:0 }}</td>
+            <td></td>
+        </tr>
+        </tfoot>
+    </table>
+    </div>
+    <p class="small text-muted">Totals add different units together; use them as a rough check only.</p>
+
+</div>
+
+{% endblock %}

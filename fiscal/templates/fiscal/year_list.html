@@ -1,0 +1,108 @@
+{% extends 'dashboard/base.html' %}
+
+{% block content %}
+
+<div class="card-box">
+
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <h3 class="mb-0">Fiscal Years</h3>
+        <a href="{% url 'fiscal:backup_list' %}" class="btn btn-outline-primary btn-sm"><i class="bi bi-hdd"></i> Backups</a>
+    </div>
+
+    <div class="alert alert-info small">
+        <strong>How it works.</strong>
+        Nepal's fiscal year runs from 1 Shrawan to the end of Ashadh (mid-July to mid-July).
+        On the first day of a new fiscal year the system <strong>switches to the new year automatically</strong>
+        and saves a backup of the year that ended. The old year stays <em>open</em> so late bills can still be entered.
+        When its accounts are final, <strong>close</strong> it: entries dated in a closed year are locked,
+        the closing stock is recorded, and full backups are created.
+    </div>
+
+    <div class="table-responsive">
+    <table class="table table-bordered align-middle">
+        <thead class="table-light">
+        <tr>
+            <th>Fiscal year</th>
+            <th>Period (AD)</th>
+            <th>Status</th>
+            <th>Backups</th>
+            <th class="text-end">Actions</th>
+        </tr>
+        </thead>
+        <tbody>
+        {% for fy in years %}
+        <tr class="{% if fy.is_current %}table-primary{% endif %}">
+            <td>
+                <strong>{{ fy.name }}</strong>
+                {% if fy.is_current %}<span class="badge bg-primary ms-1">Current</span>{% endif %}
+            </td>
+            <td>{{ fy.start_date }} &rarr; {{ fy.end_date }}</td>
+            <td>
+                {% if fy.is_closed %}
+                    <span class="badge bg-secondary"><i class="bi bi-lock"></i> Closed</span>
+                    <div class="small text-muted">{{ fy.closed_at|date:"Y-m-d H:i" }}{% if fy.closed_by %} by {{ fy.closed_by }}{% endif %}</div>
+                {% else %}
+                    <span class="badge bg-success">Open</span>
+                {% endif %}
+            </td>
+            <td class="small">
+                {% with fy.backups.all as backups %}
+                    {{ backups|length }} file{{ backups|length|pluralize }}
+                    {% if backups %}<br><a href="{% url 'fiscal:backup_download' backups.0.pk %}">latest</a>{% endif %}
+                {% endwith %}
+            </td>
+            <td class="text-end text-nowrap">
+                <form method="post" action="{% url 'fiscal:backup_create' %}" class="d-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="fiscal_year" value="{{ fy.pk }}">
+                    <button class="btn btn-sm btn-outline-primary" title="Download-ready .zip of this year's data"><i class="bi bi-download"></i> Back up</button>
+                </form>
+                {% if fy.is_closed %}
+                    <a href="{% url 'fiscal:closing_stock' fy.pk %}" class="btn btn-sm btn-outline-secondary">Closing stock</a>
+                    <form method="post" action="{% url 'fiscal:year_reopen' fy.pk %}" class="d-inline"
+                          onsubmit="return confirm('Reopen FY {{ fy.name }}? Entries dated in it will be allowed again.');">
+                        {% csrf_token %}
+                        <button class="btn btn-sm btn-outline-warning">Reopen</button>
+                    </form>
+                {% else %}
+                    <a href="{% url 'fiscal:year_edit' fy.pk %}" class="btn btn-sm btn-outline-secondary">Edit dates</a>
+                    {% if not fy.is_current %}
+                    <button class="btn btn-sm btn-danger" data-bs-toggle="modal" data-bs-target="#close{{ fy.pk }}"><i class="bi bi-lock"></i> Close year</button>
+                    {% endif %}
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+
+</div>
+
+{% for fy in years %}{% if not fy.is_closed and not fy.is_current %}
+<div class="modal fade" id="close{{ fy.pk }}" tabindex="-1">
+    <div class="modal-dialog">
+        <form method="post" action="{% url 'fiscal:year_close' fy.pk %}" class="modal-content">
+            {% csrf_token %}
+            <div class="modal-header"><h5 class="modal-title">Close FY {{ fy.name }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <p>Closing will:</p>
+                <ul>
+                    <li>record the closing stock of every raw material, product and dealer;</li>
+                    <li>lock entries dated {{ fy.start_date }} to {{ fy.end_date }};</li>
+                    <li>create a fiscal year backup and a full database backup.</li>
+                </ul>
+                <p class="mb-1">Type <strong>{{ fy.name }}</strong> to confirm:</p>
+                <input name="confirm" class="form-control" autocomplete="off" required>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button class="btn btn-danger">Close fiscal year</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}{% endfor %}
+
+{% endblock %}

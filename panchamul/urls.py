@@ -25,6 +25,7 @@ urlpatterns = [
         "",
         include("website.urls")
     ),
+    path('', include('branding.urls')),
     path('admin/', admin.site.urls),
     path('', include('accounts.urls')),
     path('dashboard/', include('dashboard.urls')),
@@ -42,6 +43,8 @@ urlpatterns = [
     "expenses/",
     include("expenses.urls")
 ),
+    path('fiscal/', include('fiscal.urls')),
+    path('reports/', include('reports.urls')),
       
 ]
 

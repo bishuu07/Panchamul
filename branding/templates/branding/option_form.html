@@ -1,0 +1,117 @@
+{% extends 'dashboard/base.html' %}
+
+{% block content %}
+
+<a href="{% url 'branding:option_list' %}" class="small text-decoration-none">&larr; Branding prices</a>
+
+<h3 class="mt-2 mb-3">{% if option %}Edit {{ option.name }}{% else %}Add bottle option{% endif %}</h3>
+
+<div class="card" style="max-width:720px">
+    <div class="card-body">
+        <form method="post" enctype="multipart/form-data" novalidate>
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}<div class="alert alert-danger py-2">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+
+            <div class="row g-3">
+
+                <div class="col-md-8">
+                    <label class="form-label fw-semibold small" for="id_name">Bottle name</label>
+                    <input type="text" name="name" id="id_name" maxlength="100" value="{{ form.name.value|default:'' }}" class="form-control{% if form.name.errors %} is-invalid{% endif %}" placeholder="e.g. 500 ml bottle">
+                    <div class="invalid-feedback">{{ form.name.errors.0 }}</div>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold small" for="id_pieces_per_carton">Bottles per carton</label>
+                    <input type="number" min="1" name="pieces_per_carton" id="id_pieces_per_carton" value="{{ form.pieces_per_carton.value|default:'' }}" class="form-control{% if form.pieces_per_carton.errors %} is-invalid{% endif %}">
+                    <div class="invalid-feedback">{{ form.pieces_per_carton.errors.0 }}</div>
+                </div>
+
+                <div class="col-md-6">
+                    <span class="form-label fw-semibold small d-block mb-2">Price is set</span>
+                    {% for value, label in form.fields.pricing_unit.choices %}
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input" type="radio" name="pricing_unit" id="pu_{{ value }}" value="{{ value }}"{% if form.pricing_unit.value == value %} checked{% endif %}>
+                            <label class="form-check-label" for="pu_{{ value }}">{{ label }}</label>
+                        </div>
+                    {% endfor %}
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold small" for="id_price" id="priceLabel">Price (Rs.)</label>
+                    <div class="input-group has-validation">
+                        <span class="input-group-text">Rs.</span>
+                        <input type="number" step="0.01" min="0" name="price" id="id_price" value="{{ form.price.value|default_if_none:''|stringformat:'s' }}" class="form-control{% if form.price.errors %} is-invalid{% endif %}">
+                        <div class="invalid-feedback">{{ form.price.errors.0 }}</div>
+                    </div>
+                    <div class="form-text" id="pricePreview"></div>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold small" for="id_minimum_cartons">Minimum cartons</label>
+                    <input type="number" min="1" name="minimum_cartons" id="id_minimum_cartons" value="{{ form.minimum_cartons.value|default:'1' }}" class="form-control{% if form.minimum_cartons.errors %} is-invalid{% endif %}">
+                    <div class="invalid-feedback">{{ form.minimum_cartons.errors.0 }}</div>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold small" for="id_display_order">Display order</label>
+                    <input type="number" min="0" name="display_order" id="id_display_order" value="{{ form.display_order.value|default:'0' }}" class="form-control">
+                    <div class="form-text">Lower numbers show first.</div>
+                </div>
+
+                <div class="col-md-4 d-flex align-items-end">
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="checkbox" name="is_active" id="id_is_active"{% if form.is_active.value %} checked{% endif %}>
+                        <label class="form-check-label" for="id_is_active">Show on website</label>
+                    </div>
+                </div>
+
+                <div class="col-12">
+                    <label class="form-label fw-semibold small" for="id_description">Description <span class="fw-normal text-muted">(optional)</span></label>
+                    <textarea name="description" id="id_description" rows="3" class="form-control">{{ form.description.value|default:'' }}</textarea>
+                </div>
+
+                <div class="col-12">
+                    <label class="form-label fw-semibold small" for="id_image">Photo <span class="fw-normal text-muted">(optional)</span></label>
+                    {% if option.image %}<div class="mb-2"><img src="{{ option.image.url }}" alt="" style="height:80px"> <span class="small text-muted">Current photo</span></div>{% endif %}
+                    <input type="file" name="image" id="id_image" accept="image/*" class="form-control{% if form.image.errors %} is-invalid{% endif %}">
+                    <div class="invalid-feedback">{{ form.image.errors.0 }}</div>
+                </div>
+
+            </div>
+
+            <div class="mt-4 d-flex gap-2">
+                <button class="btn btn-primary">Save</button>
+                <a href="{% url 'branding:option_list' %}" class="btn btn-link">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+(() => {
+  const price = document.getElementById('id_price');
+  const pieces = document.getElementById('id_pieces_per_carton');
+  const label = document.getElementById('priceLabel');
+  const preview = document.getElementById('pricePreview');
+  const rs = n => 'Rs. ' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  function update() {
+    const perPiece = document.querySelector('input[name=pricing_unit]:checked')?.value === 'PER_PIECE';
+    const p = parseFloat(price.value) || 0;
+    const n = parseInt(pieces.value, 10) || 0;
+    label.textContent = perPiece ? 'Price per bottle (Rs.)' : 'Price per carton (Rs.)';
+    if (!p || !n) { preview.textContent = ''; return; }
+    preview.textContent = perPiece
+      ? `= ${rs(p * n)} per carton of ${n}`
+      : `≈ ${rs(p / n)} per bottle`;
+  }
+
+  document.querySelectorAll('input[name=pricing_unit]').forEach(r => r.addEventListener('change', update));
+  price.addEventListener('input', update);
+  pieces.addEventListener('input', update);
+  update();
+})();
+</script>
+
+{% endblock %}

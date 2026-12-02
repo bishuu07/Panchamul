@@ -1,0 +1,53 @@
+{% load static %}<footer class="site-footer">
+  <div class="container">
+    <div class="row g-4 align-items-start">
+
+      <div class="col-lg-4">
+        <small class="by">Processed by:<br>Rajbhandari and Sons Beverages Company</small>
+        <img class="f-logo" src="{% static 'website/images/logo.webp' %}" alt="{{ company.company_name }}">
+        {% if company.tagline %}<p class="small mt-3 mb-0" style="opacity:.9">{{ company.tagline }}</p>{% endif %}
+      </div>
+
+      <div class="col-6 col-lg-3 offset-lg-1">
+        <p class="f-title">Explore</p>
+        <ul>
+          <li><a href="{% url 'website:home' %}">Home</a></li>
+          <li><a href="{% url 'website:about' %}">About Us</a></li>
+          <li><a href="{% url 'website:services' %}">Our Services</a></li>
+          <li><a href="{% url 'website:services' %}#products">Our Products</a></li>
+          <li><a href="{% url 'branding:apply' %}">Custom Branded Water</a></li>
+          <li><a href="{% url 'website:contact' %}">Contact Us</a></li>
+        </ul>
+      </div>
+
+      <div class="col-6 col-lg-4">
+        <p class="f-title">Get in touch</p>
+
+        <ul class="f-contact">
+          {% if company.address %}
+            <li><i class="bi bi-geo-alt"></i><span>{{ company.address|linebreaksbr }}</span></li>
+          {% endif %}
+          {% if company.phone %}
+            <li><i class="bi bi-telephone"></i><a href="tel:{{ company.phone|cut:' ' }}">{{ company.phone }}</a></li>
+          {% endif %}
+          {% if company.email %}
+            <li><i class="bi bi-envelope"></i><a href="mailto:{{ company.email }}">{{ company.email }}</a></li>
+          {% endif %}
+        </ul>
+
+        {% if company.facebook_url or company.instagram_url or company.youtube_url %}
+          <div class="social mt-3">
+            {% if company.facebook_url %}<a href="{{ company.facebook_url }}" class="fb" aria-label="Facebook" target="_blank" rel="noopener noreferrer"><i class="bi bi-facebook"></i></a>{% endif %}
+            {% if company.instagram_url %}<a href="{{ company.instagram_url }}" class="ig" aria-label="Instagram" target="_blank" rel="noopener noreferrer"><i class="bi bi-instagram"></i></a>{% endif %}
+            {% if company.youtube_url %}<a href="{{ company.youtube_url }}" class="yt" aria-label="YouTube" target="_blank" rel="noopener noreferrer"><i class="bi bi-youtube"></i></a>{% endif %}
+          </div>
+        {% endif %}
+      </div>
+
+    </div>
+
+    <div class="copy">
+      &copy; {% now "Y" %} {{ company.company_name }}. All rights reserved. &middot; Developed by Fusion IT Solutions
+    </div>
+  </div>
+</footer>

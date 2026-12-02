@@ -1,0 +1,74 @@
+{% extends 'dashboard/base.html' %}
+
+{% block content %}
+
+<div class="card-box">
+
+    <h3>Stock Ledger</h3>
+    <p class="text-muted small mb-3">Every movement of one item, in date order, with a running balance.</p>
+
+    <form method="get" class="row g-2 align-items-end mb-3">
+        {% if request.GET.from %}<input type="hidden" name="from" value="{{ request.GET.from }}">{% endif %}
+        {% if request.GET.to %}<input type="hidden" name="to" value="{{ request.GET.to }}">{% endif %}
+        <div class="col-md-5">
+            <label class="form-label small text-muted mb-0">Item</label>
+            <select name="item" class="form-select" onchange="this.form.submit()">
+                <option value="">Select an item...</option>
+                <optgroup label="Finished products">
+                    {% for p in products %}
+                    <option value="PRODUCT:{{ p.pk }}" {% if kind == 'PRODUCT' and item.pk == p.pk %}selected{% endif %}>{{ p.name }}{% if not p.is_active %} (inactive){% endif %}</option>
+                    {% endfor %}
+                </optgroup>
+                <optgroup label="Raw materials">
+                    {% for m in materials %}
+                    <option value="MATERIAL:{{ m.pk }}" {% if kind == 'MATERIAL' and item.pk == m.pk %}selected{% endif %}>{{ m.name }}{% if not m.is_active %} (inactive){% endif %}</option>
+                    {% endfor %}
+                </optgroup>
+            </select>
+        </div>
+    </form>
+
+    {% if item %}
+
+    {% include 'partials/period_filter.html' with export=True %}
+
+    <div class="row g-3 mb-3">
+        <div class="col-6 col-md-3"><div class="border rounded p-2"><small class="text-muted">Opening</small><div class="fs-5 fw-bold">{{ opening }}</div></div></div>
+        <div class="col-6 col-md-3"><div class="border rounded p-2"><small class="text-muted">In</small><div class="fs-5 fw-bold text-success">{{ total_in }}</div></div></div>
+        <div class="col-6 col-md-3"><div class="border rounded p-2"><small class="text-muted">Out</small><div class="fs-5 fw-bold text-danger">{{ total_out }}</div></div></div>
+        <div class="col-6 col-md-3"><div class="border rounded p-2"><small class="text-muted">Closing</small><div class="fs-5 fw-bold">{{ closing }} {{ item.unit }}</div></div></div>
+    </div>
+
+    <div class="table-responsive">
+    <table class="table table-sm table-bordered table-hover align-middle">
+        <thead class="table-light">
+        <tr>
+            <th>Date</th><th>Type</th><th>Reference</th>
+            <th class="text-end">In</th><th class="text-end">Out</th><th class="text-end">Balance</th><th>By</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr class="table-secondary"><td>{{ period.0 }}</td><td colspan="4"><em>Opening balance</em></td><td class="text-end fw-bold">{{ opening }}</td><td></td></tr>
+        {% for r in rows %}
+        <tr class="{% if r.is_reversal %}table-warning{% endif %}">
+            <td>{{ r.date }}</td>
+            <td>{{ r.get_txn_type_display }}</td>
+            <td>{{ r.reference }}</td>
+            <td class="text-end text-success">{% if r.qty_in %}{{ r.qty_in }}{% endif %}</td>
+            <td class="text-end text-danger">{% if r.qty_out %}{{ r.qty_out }}{% endif %}</td>
+            <td class="text-end">{{ r.running_balance }}</td>
+            <td class="small">{{ r.created_by|default:"" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center text-muted">No movements in this period.</td></tr>
+        {% endfor %}
+        <tr class="table-secondary fw-bold"><td>{{ period.1 }}</td><td colspan="2">Closing balance</td><td class="text-end">{{ total_in }}</td><td class="text-end">{{ total_out }}</td><td class="text-end">{{ closing }}</td><td></td></tr>
+        </tbody>
+    </table>
+    </div>
+
+    {% endif %}
+
+</div>
+
+{% endblock %}

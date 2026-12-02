@@ -1,0 +1,66 @@
+{% extends 'dashboard/base.html' %}
+{% load humanize %}
+
+{% block content %}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h3 class="mb-0">Branding Prices</h3>
+        <small class="text-muted">Bottles customers can order with their own label, and their prices.</small>
+    </div>
+    <a href="{% url 'branding:option_add' %}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Add bottle option</a>
+</div>
+
+{% for message in messages %}
+    <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags|default:'info' }}{% endif %} py-2">{{ message }}</div>
+{% endfor %}
+
+<div class="table-responsive">
+    <table class="table align-middle bg-white">
+        <thead class="table-light">
+            <tr>
+                <th>Bottle</th>
+                <th>Pricing</th>
+                <th class="text-end">Price</th>
+                <th class="text-end">Per carton</th>
+                <th class="text-end">Per bottle</th>
+                <th class="text-end">Bottles / carton</th>
+                <th class="text-end">Min. cartons</th>
+                <th>Website</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for option in options %}
+                <tr{% if not option.is_active %} class="text-muted"{% endif %}>
+                    <td>
+                        <strong>{{ option.name }}</strong>
+                        {% if option.request_count %}<div class="small text-muted">{{ option.request_count }} request{{ option.request_count|pluralize }}</div>{% endif %}
+                    </td>
+                    <td>{{ option.get_pricing_unit_display }}</td>
+                    <td class="text-end fw-semibold">Rs. {{ option.price|floatformat:2|intcomma }}</td>
+                    <td class="text-end">Rs. {{ option.carton_price|floatformat:2|intcomma }}</td>
+                    <td class="text-end">Rs. {{ option.piece_price|floatformat:2|intcomma }}</td>
+                    <td class="text-end">{{ option.pieces_per_carton }}</td>
+                    <td class="text-end">{{ option.minimum_cartons }}</td>
+                    <td>{% if option.is_active %}<span class="badge bg-success">Shown</span>{% else %}<span class="badge bg-secondary">Hidden</span>{% endif %}</td>
+                    <td class="text-end text-nowrap">
+                        <a href="{% url 'branding:option_edit' option.pk %}" class="btn btn-outline-primary btn-sm">Edit</a>
+                        <form method="post" action="{% url 'branding:option_toggle' option.pk %}" class="d-inline">
+                            {% csrf_token %}
+                            <button class="btn btn-outline-secondary btn-sm">{% if option.is_active %}Hide{% else %}Show{% endif %}</button>
+                        </form>
+                    </td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="9" class="text-center text-muted py-4">
+                    No bottle options yet. <a href="{% url 'branding:option_add' %}">Add the first one</a> – until then the website shows "coming soon".
+                </td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<p class="small text-muted">Changing a price only affects new requests. Existing requests keep the price the customer saw.</p>
+
+{% endblock %}

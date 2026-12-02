@@ -81,4 +81,13 @@ path(
     views.sale_items_json,
     name='sale_items_json'
 ),
+
+path('sponsors/', views.company_sponsor_list, name='company_sponsor_list'),
+path('sponsors/create/', views.company_sponsor_create, name='company_sponsor_create'),
+path('sponsors/<int:pk>/edit/', views.company_sponsor_edit, name='company_sponsor_edit'),
+path('sponsors/<int:pk>/delete/', views.company_sponsor_delete, name='company_sponsor_delete'),
+path('dealer-sponsors/', views.dealer_sponsor_report, name='dealer_sponsor_report'),
+path('customers/<int:pk>/delete/', views.customer_delete, name='customer_delete'),
+path('sales/<int:pk>/edit/', views.sale_edit, name='sale_edit'),
+path('sales/<int:pk>/delete/', views.sale_delete, name='sale_delete'),
 ]

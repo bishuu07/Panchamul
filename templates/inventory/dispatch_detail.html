@@ -1,0 +1,103 @@
+{% extends 'dashboard/base.html' %}
+{% load humanize %}
+
+{% block content %}
+
+<div class="card-box">
+
+    <div class="d-flex justify-content-between align-items-center">
+        <h3 class="mb-0">Dispatch {{ dispatch.dispatch_no }}</h3>
+        <div>
+            <button onclick="window.print()" class="btn btn-outline-secondary btn-sm"><i class="bi bi-printer"></i> Print</button>
+            {% if dispatch.status == 'PENDING' %}
+            {% if is_admin or user_permissions.DISPATCH.can_edit %}
+            <a href="{% url 'dispatch_edit' dispatch.pk %}" class="btn btn-outline-primary btn-sm">Edit</a>
+            {% endif %}
+            {% if is_admin or user_permissions.DISPATCH.can_delete %}
+            <form method="post" action="{% url 'dispatch_delete' dispatch.pk %}" class="d-inline"
+                  onsubmit="return confirm('Delete dispatch {{ dispatch.dispatch_no|escapejs }}? Its goods go back into company stock.')">
+                {% csrf_token %}
+                <button class="btn btn-outline-danger btn-sm">Delete</button>
+            </form>
+            {% endif %}
+            {% endif %}
+            <a href="{% url 'dispatch_list' %}" class="btn btn-secondary btn-sm">Back</a>
+        </div>
+    </div>
+
+    <hr>
+
+    <div class="row mb-3 g-2">
+        <div class="col-md-3"><small class="text-muted d-block">Dealer</small>{{ dispatch.dealer.name }}</div>
+        <div class="col-md-2"><small class="text-muted d-block">Date</small>{{ dispatch.dispatch_date }}</div>
+        <div class="col-md-2"><small class="text-muted d-block">Status</small>
+            {% if dispatch.status == 'PENDING' %}<span class="badge bg-secondary">Waiting for dealer</span>
+            {% elif dispatch.status == 'PARTIAL' %}<span class="badge bg-warning text-dark">Received with loss/returns</span>
+            {% else %}<span class="badge bg-success">Fully received</span>{% endif %}
+        </div>
+        <div class="col-md-2"><small class="text-muted d-block">Dispatched by</small>{{ dispatch.created_by|default:"-" }}</div>
+        <div class="col-md-3"><small class="text-muted d-block">Approved by dealer</small>
+            {% if dispatch.dealer_approved_by %}{{ dispatch.dealer_approved_by }} ({{ dispatch.approved_at|date:"Y-m-d H:i" }}){% else %}-{% endif %}
+        </div>
+    </div>
+
+    <div class="table-responsive">
+    <table class="table table-bordered">
+        <thead class="table-light">
+        <tr>
+            <th>Product</th>
+            <th class="text-end">Dispatched</th>
+            <th class="text-end">Received</th>
+            <th class="text-end">Wasted</th>
+            <th class="text-end">Leakage</th>
+            <th class="text-end">Returned</th>
+            <th class="text-end">Rate</th>
+            <th class="text-end">Dispatch value</th>
+            <th class="text-end">Charged to dealer</th>
+            <th class="text-end">Transit loss</th>
+        </tr>
+        </thead>
+        <tbody>
+        {% for i in items %}
+        <tr>
+            <td>{{ i.product.name }}</td>
+            <td class="text-end">{{ i.dispatched_qty }}</td>
+            <td class="text-end">{{ i.received_qty }}</td>
+            <td class="text-end {% if i.damaged_qty %}text-danger fw-bold{% endif %}">{{ i.damaged_qty }}</td>
+            <td class="text-end {% if i.leakage_qty %}text-danger fw-bold{% endif %}">{{ i.leakage_qty }}</td>
+            <td class="text-end {% if i.returned_qty %}text-primary fw-bold{% endif %}">{{ i.returned_qty }}</td>
+            <td class="text-end">{{ i.rate|floatformat:2|intcomma }}</td>
+            <td class="text-end">{{ i.amount|floatformat:2|intcomma }}</td>
+            <td class="text-end">{% if dispatch.status != 'PENDING' %}{{ i.charge|floatformat:2|intcomma }}{% else %}-{% endif %}</td>
+            <td class="text-end">{% if i.loss_value %}<span class="text-danger">{{ i.loss_value|floatformat:2|intcomma }}</span>{% else %}-{% endif %}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+        <tfoot>
+        <tr class="fw-bold">
+            <td colspan="7" class="text-end">Total</td>
+            <td class="text-end">{{ dispatch.total_amount|floatformat:2|intcomma }}</td>
+            <td class="text-end">{% if dispatch.status != 'PENDING' %}{{ dispatch.charged_amount|floatformat:2|intcomma }}{% else %}-{% endif %}</td>
+            <td class="text-end text-danger">{% if loss_value %}{{ loss_value|floatformat:2|intcomma }}{% else %}-{% endif %}</td>
+        </tr>
+        </tfoot>
+    </table>
+    </div>
+
+    {% if returned_value %}
+    <p class="small text-primary mb-1">
+        Returned goods worth Rs. {{ returned_value|floatformat:2|intcomma }} were added back to company stock.
+    </p>
+    {% endif %}
+    {% if loss_value %}
+    <p class="small text-danger mb-1">
+        Wasted and leakage worth Rs. {{ loss_value|floatformat:2|intcomma }} are a company loss and are not charged to the dealer.
+    </p>
+    {% endif %}
+
+    {% if dispatch.remarks %}<p class="text-muted mb-1"><strong>Dispatch remarks:</strong> {{ dispatch.remarks }}</p>{% endif %}
+    {% if dispatch.receipt_remarks %}<p class="mb-1"><strong>Dealer's remarks on receipt:</strong> {{ dispatch.receipt_remarks }}</p>{% endif %}
+
+</div>
+
+{% endblock %}

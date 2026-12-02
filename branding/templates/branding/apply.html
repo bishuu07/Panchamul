@@ -1,0 +1,412 @@
+{% load static humanize %}<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+{% include "website/partials/head.html" %}
+<style>
+/* ================= HERO ================= */
+.hero{position:relative;color:#fff;min-height:540px;background:linear-gradient(180deg,var(--p-500) 0%,var(--p-300) 60%,var(--p-100) 100%);overflow:hidden;padding-bottom:140px}
+.hero::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:140px;background:var(--s-200);clip-path:ellipse(75% 100% at 50% 100%);z-index:3}
+.hero-copy{position:relative;z-index:4;padding-top:4rem}
+.hero h1{font-weight:700;font-size:clamp(2rem,4vw,3rem);line-height:1.15;max-width:520px}
+.hero p{font-size:.95rem;font-weight:300;color:var(--p-50);max-width:480px;margin:1.2rem 0 1.8rem}
+.hero .btns{display:flex;gap:.8rem;flex-wrap:wrap}
+.hero-visual{position:absolute;right:8%;top:120px;width:min(30%,360px);z-index:2}
+.hero-visual img{width:100%;display:block;animation:float 6s ease-in-out infinite;filter:drop-shadow(0 20px 30px rgba(8,47,77,.3))}
+.hero-visual .tag{position:absolute;left:4%;top:42%;background:#fff;color:var(--p-600);border-radius:14px;padding:.6rem 1rem;font-weight:700;font-size:.85rem;box-shadow:0 12px 30px rgba(8,47,77,.25);transform:rotate(-6deg)}
+.hero-visual .tag small{display:block;font-weight:500;color:var(--p-400);font-size:.7rem}
+
+/* ================= STEPS ================= */
+.steps{padding:40px 0 30px;text-align:center}
+.step-card{background:rgba(255,255,255,.65);border-radius:16px;padding:1.6rem 1.2rem;height:100%;box-shadow:0 10px 30px rgba(20,113,183,.1)}
+.step-card .num{width:48px;height:48px;border-radius:50%;background:var(--p-500);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:1.1rem;margin-bottom:.8rem}
+.step-card h3{font-size:1rem;font-weight:700;color:var(--p-600);margin-bottom:.4rem}
+.step-card p{font-size:.82rem;line-height:1.6;color:var(--p-400);margin:0}
+
+/* ================= PRICES ================= */
+.prices{padding:50px 0 30px;text-align:center}
+.prices .lead-text{font-size:.88rem;color:var(--p-400);max-width:640px;margin:.6rem auto 0}
+.price-card{position:relative;background:#fff;border-radius:18px;padding:1.6rem 1.4rem;height:100%;box-shadow:0 12px 34px rgba(8,47,77,.12);border:2px solid transparent;transition:transform .3s,border-color .3s;display:flex;flex-direction:column}
+.price-card:hover{transform:translateY(-6px)}
+.price-card.selected{border-color:var(--b-500)}
+.price-card img{height:150px;object-fit:contain;margin:0 auto .8rem}
+.price-card h3{font-size:1.15rem;font-weight:700;color:var(--p-600);margin-bottom:.3rem}
+.price-card .amount{font-family:'Lato',sans-serif;font-size:1.7rem;font-weight:900;color:var(--p-500);line-height:1.1;margin:.5rem 0 .2rem}
+.price-card .amount small{font-size:.8rem;font-weight:500;color:var(--p-400)}
+.price-card .meta{font-size:.78rem;color:var(--p-400);margin:0}
+.price-card .desc{font-size:.8rem;color:var(--p-600);margin:.8rem 0 1rem;flex:1}
+
+/* ================= FORM ================= */
+.apply{padding:40px 0 100px}
+.apply-card{background:#fff;border-radius:18px;padding:clamp(20px,4vw,40px);box-shadow:0 18px 50px rgba(8,47,77,.14)}
+.apply-card h2{font-weight:700;color:var(--p-600);font-size:clamp(1.5rem,3vw,2rem)}
+.apply-card legend{font-family:'Lato',sans-serif;font-size:1rem;font-weight:700;color:var(--p-600);border-bottom:1px solid var(--p-50);padding-bottom:.4rem;margin:1.6rem 0 1rem}
+.apply-card label{font-size:.8rem;font-weight:600;color:var(--p-600);margin-bottom:.3rem}
+.apply-card .form-control,.apply-card .form-select,.apply-card .input-group-text{border-radius:8px;font-size:.9rem;padding:.65rem .8rem;border-color:#d6e6f2}
+.apply-card .form-control:focus,.apply-card .form-select:focus{border-color:var(--b-500);box-shadow:0 0 0 3px rgba(66,165,245,.25)}
+.apply-card .input-group-text{background:var(--s-200);color:var(--p-500);font-weight:600}
+.apply-card .help{font-size:.75rem;color:var(--p-400);margin-top:.25rem}
+.drop{border:2px dashed var(--p-200);border-radius:12px;padding:1.2rem;text-align:center;background:var(--s-100);cursor:pointer;transition:.2s}
+.drop:hover,.drop.over{border-color:var(--b-500);background:var(--b-50)}
+.drop i{font-size:1.8rem;color:var(--p-400)}
+.drop .file-name{font-size:.82rem;color:var(--p-600);font-weight:600;margin-top:.4rem;word-break:break-all}
+.drop.is-invalid{border-color:#dc3545}
+.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.estimate{position:sticky;top:20px;background:linear-gradient(145deg,var(--p-600),var(--b-500));color:#fff;border-radius:16px;padding:1.6rem;box-shadow:0 16px 36px rgba(20,113,183,.3)}
+.estimate h3{font-size:1rem;font-weight:700;margin-bottom:1rem;opacity:.9}
+.estimate dl{display:grid;grid-template-columns:auto 1fr;gap:.45rem 1rem;font-size:.85rem;margin:0}
+.estimate dt{font-weight:400;opacity:.85}
+.estimate dd{margin:0;text-align:right;font-weight:600}
+.estimate .total{border-top:1px solid rgba(255,255,255,.35);margin-top:1rem;padding-top:1rem;display:flex;justify-content:space-between;align-items:baseline}
+.estimate .total b{font-family:'Lato',sans-serif;font-size:1.8rem}
+.estimate .note{font-size:.72rem;opacity:.85;margin:.8rem 0 0}
+.hp{position:absolute!important;left:-9999px!important;width:1px;height:1px;overflow:hidden}
+.btn-submit{width:100%;background:var(--b-500);color:#fff;border:0;border-radius:10px;padding:.8rem;font-size:1rem;font-weight:700;transition:.3s}
+.btn-submit:hover{background:var(--b-600);color:#fff;transform:translateY(-2px);box-shadow:0 10px 20px rgba(66,165,245,.4)}
+.btn-submit:disabled{opacity:.7;transform:none}
+
+@media (max-width:991.98px){
+  .hero{min-height:auto;padding-bottom:110px}
+  .hero-copy{text-align:center;padding-top:2rem}
+  .hero h1,.hero p{margin-left:auto;margin-right:auto}
+  .hero .btns{justify-content:center}
+  .hero-visual{position:relative;right:auto;top:auto;width:70%;max-width:320px;margin:1.5rem auto 0}
+  .estimate{position:static;margin-top:1.5rem}
+}
+@media (prefers-reduced-motion:reduce){.hero-visual img{animation:none}}
+</style>
+</head>
+
+<body>
+
+<header class="hero">
+  <span class="bubble" style="left:8%;bottom:25%;width:14px;height:14px;animation-duration:9s"></span>
+  <span class="bubble" style="left:45%;bottom:12%;width:9px;height:9px;animation-duration:7s;animation-delay:2s"></span>
+  <span class="bubble" style="left:75%;bottom:18%;width:18px;height:18px;animation-duration:11s;animation-delay:1s"></span>
+
+  {% include "website/partials/nav.html" %}
+
+  <div class="container">
+    <div class="row">
+      <div class="col-lg-6 hero-copy">
+        <h1 class="in d1">Your Brand on Pure Spring Water</h1>
+        <p class="in d2">Restaurants, hotels, events and companies – serve Panchamul spring water in bottles printed with your own logo and label.</p>
+        <div class="btns in d3">
+          <a href="#apply" class="btn-pill light">Apply Now</a>
+          <a href="#prices" class="btn-pill light">See Prices</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="hero-visual" aria-hidden="true">
+    <img src="{% static 'website/images/full-bottle.webp' %}" alt="">
+    <span class="tag">YOUR LOGO<small>on every bottle</small></span>
+  </div>
+</header>
+
+<main id="main">
+
+<!-- ============ BRANDING PARTNERS ============ -->
+{% include "branding/_partner_ring.html" %}
+
+
+<!-- ============ HOW IT WORKS ============ -->
+<section class="steps">
+  <div class="container">
+    <h2 class="sec-title reveal">How It Works</h2>
+    <div class="row g-4 mt-2 reveal">
+      <div class="col-sm-6 col-lg-3 st"><div class="step-card"><span class="num">1</span><h3>Choose a bottle</h3><p>Pick the bottle size and how many cartons you need.</p></div></div>
+      <div class="col-sm-6 col-lg-3 st"><div class="step-card"><span class="num">2</span><h3>Send your label</h3><p>Upload your logo or label design – or describe it and we'll help.</p></div></div>
+      <div class="col-sm-6 col-lg-3 st"><div class="step-card"><span class="num">3</span><h3>Get your quote</h3><p>We review your label and email you the final price.</p></div></div>
+      <div class="col-sm-6 col-lg-3 st"><div class="step-card"><span class="num">4</span><h3>We bottle &amp; deliver</h3><p>Your branded bottles are produced and delivered to you.</p></div></div>
+    </div>
+  </div>
+</section>
+
+{% if options %}
+
+<!-- ============ PRICES ============ -->
+<section class="prices" id="prices">
+  <div class="container">
+    <div class="reveal">
+      <h2 class="sec-title">Bottles &amp; Prices</h2>
+      <p class="lead-text">Prices include your custom label. The final amount is confirmed in our quotation.</p>
+    </div>
+
+    <div class="row g-4 mt-2 justify-content-center reveal">
+      {% for option in options %}
+        <div class="col-sm-6 col-lg-4 col-xl-3 st">
+          <div class="price-card" data-option-card="{{ option.pk }}">
+            <img src="{% if option.image %}{{ option.image.url }}{% else %}{% static 'website/images/full-bottle.webp' %}{% endif %}" alt="{{ option.name }}" loading="lazy">
+            <h3>{{ option.name }}</h3>
+            {% if option.pricing_unit == 'PER_PIECE' %}
+              <p class="amount">Rs. {{ option.price|floatformat:2|intcomma }} <small>/ bottle</small></p>
+              <p class="meta">{{ option.pieces_per_carton }} bottles per carton · Rs. {{ option.carton_price|floatformat:2|intcomma }} / carton</p>
+            {% else %}
+              <p class="amount">Rs. {{ option.price|floatformat:2|intcomma }} <small>/ carton</small></p>
+              <p class="meta">{{ option.pieces_per_carton }} bottles per carton · about Rs. {{ option.piece_price|floatformat:2|intcomma }} / bottle</p>
+            {% endif %}
+            <p class="meta">Minimum order: {{ option.minimum_cartons }} carton{{ option.minimum_cartons|pluralize }}</p>
+            <p class="desc">{{ option.description }}</p>
+            <a href="#apply" class="btn-pill" data-pick="{{ option.pk }}">Choose this bottle</a>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- ============ APPLICATION FORM ============ -->
+<section class="apply" id="apply">
+  <div class="container">
+    <div class="apply-card reveal">
+
+      <h2>Apply for Custom Branding</h2>
+      <p class="text-muted small mb-0">Fields marked * are required. We reply by email, usually within one working day.</p>
+
+      {% if form.non_field_errors %}
+        <div class="alert alert-danger mt-3 py-2">{{ form.non_field_errors|join:" " }}</div>
+      {% endif %}
+
+      <form id="brandingForm" method="post" action="{% url 'branding:apply' %}#apply" enctype="multipart/form-data" novalidate>
+        {% csrf_token %}
+
+        <div class="row g-4">
+          <div class="col-lg-8">
+
+            <fieldset>
+              <legend>1. Your business</legend>
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label for="id_business_name">Business name *</label>
+                  <input type="text" id="id_business_name" name="business_name" maxlength="200" required class="form-control{% if form.business_name.errors %} is-invalid{% endif %}" value="{{ form.business_name.value|default:'' }}" placeholder="e.g. Himalayan Kitchen" autocomplete="organization">
+                  <div class="invalid-feedback">{{ form.business_name.errors.0|default:"Please enter your business name." }}</div>
+                </div>
+                <div class="col-md-6">
+                  <label for="id_contact_person">Contact person *</label>
+                  <input type="text" id="id_contact_person" name="contact_person" maxlength="200" required class="form-control{% if form.contact_person.errors %} is-invalid{% endif %}" value="{{ form.contact_person.value|default:'' }}" autocomplete="name">
+                  <div class="invalid-feedback">{{ form.contact_person.errors.0|default:"Please enter a contact person." }}</div>
+                </div>
+                <div class="col-md-6">
+                  <label for="id_phone">Phone *</label>
+                  <div class="input-group has-validation">
+                    <span class="input-group-text">+977</span>
+                    <input type="tel" id="id_phone" name="phone" required inputmode="numeric" pattern="[0-9 \-]{7,13}" maxlength="13" class="form-control{% if form.phone.errors %} is-invalid{% endif %}" value="{{ form.phone.value|default:'' }}" placeholder="98XXXXXXXX" autocomplete="tel-national">
+                    <div class="invalid-feedback">{{ form.phone.errors.0|default:"Please enter a valid phone number." }}</div>
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <label for="id_email">Email *</label>
+                  <input type="email" id="id_email" name="email" required class="form-control{% if form.email.errors %} is-invalid{% endif %}" value="{{ form.email.value|default:'' }}" placeholder="you@business.com" autocomplete="email">
+                  <div class="invalid-feedback">{{ form.email.errors.0|default:"Please enter a valid email address." }}</div>
+                </div>
+                <div class="col-12">
+                  <label for="id_address">Delivery address *</label>
+                  <textarea id="id_address" name="address" rows="2" required class="form-control{% if form.address.errors %} is-invalid{% endif %}" autocomplete="street-address">{{ form.address.value|default:'' }}</textarea>
+                  <div class="invalid-feedback">{{ form.address.errors.0|default:"Please enter the delivery address." }}</div>
+                </div>
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend>2. Bottle &amp; quantity</legend>
+              <div class="row g-3">
+                <div class="col-md-7">
+                  <label for="id_option">Bottle *</label>
+                  <select id="id_option" name="option" required class="form-select{% if form.option.errors %} is-invalid{% endif %}">
+                    {% for option in options %}
+                      <option value="{{ option.pk }}"
+                              data-carton-price="{{ option.carton_price|stringformat:'s' }}"
+                              data-pieces="{{ option.pieces_per_carton }}"
+                              data-min="{{ option.minimum_cartons }}"
+                              data-unit="{{ option.pricing_unit }}"
+                              data-price="{{ option.price|stringformat:'s' }}"
+                              {% if form.option.value|stringformat:'s' == option.pk|stringformat:'s' %}selected{% endif %}>
+                        {{ option.name }} – {% if option.pricing_unit == 'PER_PIECE' %}Rs. {{ option.price|floatformat:2|intcomma }}/bottle{% else %}Rs. {{ option.price|floatformat:2|intcomma }}/carton{% endif %}
+                      </option>
+                    {% endfor %}
+                  </select>
+                  <div class="invalid-feedback">{{ form.option.errors.0 }}</div>
+                </div>
+                <div class="col-md-5">
+                  <label for="id_cartons">Number of cartons *</label>
+                  <input type="number" id="id_cartons" name="cartons" min="1" step="1" required class="form-control{% if form.cartons.errors %} is-invalid{% endif %}" value="{{ form.cartons.value|default:'' }}">
+                  <div class="invalid-feedback">{{ form.cartons.errors.0|default:"Please enter the number of cartons." }}</div>
+                  <div class="help" id="minHelp"></div>
+                </div>
+                <div class="col-md-6">
+                  <label for="id_needed_by">Needed by <span class="fw-normal text-muted">(optional)</span></label>
+                  <input type="date" id="id_needed_by" name="needed_by" class="form-control{% if form.needed_by.errors %} is-invalid{% endif %}" value="{{ form.needed_by.value|default:''|stringformat:'s' }}">
+                  <div class="invalid-feedback">{{ form.needed_by.errors.0 }}</div>
+                </div>
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend>3. Your label</legend>
+
+              <label class="drop d-block{% if form.label_file.errors %} is-invalid{% endif %}" id="dropZone" for="id_label_file">
+                <i class="bi bi-cloud-arrow-up"></i>
+                <div><b>Upload your logo or label</b> – click or drag a file here</div>
+                <div class="help">JPG, PNG, WEBP, PDF, AI, EPS or PSD · max 10 MB</div>
+                <div class="file-name" id="fileName"></div>
+                <input type="file" id="id_label_file" name="label_file" accept=".jpg,.jpeg,.png,.webp,.pdf,.ai,.eps,.psd">
+              </label>
+              {% if form.label_file.errors %}<div class="text-danger small mt-1">{{ form.label_file.errors.0 }}</div>{% endif %}
+              {% if form.is_bound and form.errors %}<div class="help">If you had chosen a file, please choose it again.</div>{% endif %}
+
+              <div class="mt-3">
+                <label for="id_label_text">Label text or design instructions</label>
+                <textarea id="id_label_text" name="label_text" rows="3" class="form-control{% if form.label_text.errors %} is-invalid{% endif %}" placeholder="e.g. Business name, tagline, colours, phone number to print on the label…">{{ form.label_text.value|default:'' }}</textarea>
+                <div class="help">No design yet? Describe what you want and our team will help.</div>
+              </div>
+
+              <div class="mt-3">
+                <label for="id_notes">Other notes <span class="fw-normal text-muted">(optional)</span></label>
+                <textarea id="id_notes" name="notes" rows="2" class="form-control">{{ form.notes.value|default:'' }}</textarea>
+              </div>
+            </fieldset>
+
+            <div class="hp" aria-hidden="true">
+              <label for="id_website">Website</label>
+              <input type="text" id="id_website" name="website" tabindex="-1" autocomplete="off">
+            </div>
+
+          </div>
+
+          <div class="col-lg-4">
+            <aside class="estimate" aria-live="polite">
+              <h3><i class="bi bi-calculator me-1"></i> Price estimate</h3>
+              <dl>
+                <dt>Bottle</dt><dd id="estName">–</dd>
+                <dt>Price</dt><dd id="estPrice">–</dd>
+                <dt>Cartons</dt><dd id="estCartons">–</dd>
+                <dt>Bottles</dt><dd id="estPieces">–</dd>
+              </dl>
+              <div class="total"><span>Estimated total</span><b id="estTotal">Rs. 0</b></div>
+              <p class="note">This is an estimate. We'll confirm the final price by email after reviewing your label.</p>
+              <button type="submit" class="btn-submit mt-3" id="submitBtn"><span class="label">Submit Request</span></button>
+            </aside>
+          </div>
+        </div>
+
+      </form>
+    </div>
+  </div>
+</section>
+
+{% else %}
+
+<section class="apply">
+  <div class="container">
+    <div class="apply-card text-center reveal">
+      <h2>Custom branding is coming soon</h2>
+      <p class="text-muted">Our branded bottle options are being set up. Send us a message and we'll share prices with you.</p>
+      <a href="{% url 'website:contact' %}?subject=bulk" class="btn-pill">Contact Us</a>
+    </div>
+  </div>
+</section>
+
+{% endif %}
+
+</main>
+
+{% include "website/partials/footer.html" %}
+{% include "website/partials/scripts.html" %}
+
+{% if options %}
+<script>
+(() => {
+  const form = document.getElementById('brandingForm');
+  const select = document.getElementById('id_option');
+  const cartons = document.getElementById('id_cartons');
+  const fileInput = document.getElementById('id_label_file');
+  const drop = document.getElementById('dropZone');
+  const fileName = document.getElementById('fileName');
+  const btn = document.getElementById('submitBtn');
+  const rs = n => 'Rs. ' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const $ = id => document.getElementById(id);
+
+  function update() {
+    const opt = select.selectedOptions[0];
+    if (!opt) return;
+    const cartonPrice = parseFloat(opt.dataset.cartonPrice);
+    const pieces = parseInt(opt.dataset.pieces, 10);
+    const min = parseInt(opt.dataset.min, 10);
+    const qty = Math.max(parseInt(cartons.value, 10) || 0, 0);
+
+    cartons.min = min;
+    $('minHelp').textContent = `Minimum ${min} carton${min > 1 ? 's' : ''} · ${pieces} bottles per carton`;
+    $('estName').textContent = opt.textContent.split('–')[0].trim();
+    $('estPrice').textContent = opt.dataset.unit === 'PER_PIECE'
+      ? rs(parseFloat(opt.dataset.price)) + ' / bottle'
+      : rs(cartonPrice) + ' / carton';
+    $('estCartons').textContent = qty;
+    $('estPieces').textContent = (qty * pieces).toLocaleString('en-IN');
+    $('estTotal').textContent = rs(qty * cartonPrice);
+
+    document.querySelectorAll('[data-option-card]').forEach(card =>
+      card.classList.toggle('selected', card.dataset.optionCard === select.value));
+  }
+
+  select.addEventListener('change', () => {
+    const min = parseInt(select.selectedOptions[0].dataset.min, 10);
+    if ((parseInt(cartons.value, 10) || 0) < min) cartons.value = min;
+    update();
+  });
+  cartons.addEventListener('input', update);
+
+  document.querySelectorAll('[data-pick]').forEach(link => link.addEventListener('click', () => {
+    select.value = link.dataset.pick;
+    select.dispatchEvent(new Event('change'));
+  }));
+
+  /* label upload */
+  const showFile = () => {
+    const f = fileInput.files[0];
+    fileName.textContent = f ? `${f.name} (${(f.size / 1048576).toFixed(1)} MB)` : '';
+    drop.classList.remove('is-invalid');
+  };
+  fileInput.addEventListener('change', showFile);
+  ['dragenter', 'dragover'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', ev => {
+    if (ev.dataTransfer.files.length) { fileInput.files = ev.dataTransfer.files; showFile(); }
+  });
+
+  /* client-side checks (the server checks everything again) */
+  form.querySelectorAll('.form-control, .form-select').forEach(el =>
+    el.addEventListener('input', () => el.classList.remove('is-invalid')));
+
+  form.addEventListener('submit', ev => {
+    let first = null;
+    form.querySelectorAll('[required]').forEach(el => {
+      const ok = el.checkValidity();
+      el.classList.toggle('is-invalid', !ok);
+      if (!ok && !first) first = el;
+    });
+    const f = fileInput.files[0];
+    if (f && f.size > 10 * 1048576) {
+      drop.classList.add('is-invalid');
+      fileName.textContent = 'This file is larger than 10 MB.';
+      first = first || drop;
+    }
+    if (!f && !$('id_label_text').value.trim()) {
+      drop.classList.add('is-invalid');
+      fileName.textContent = 'Please upload a label or describe it below.';
+      first = first || drop;
+    }
+    if (first) { ev.preventDefault(); first.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+    btn.disabled = true;
+    btn.querySelector('.label').textContent = 'Sending…';
+  });
+
+  update();
+  const firstError = form.querySelector('.is-invalid');
+  if (firstError) firstError.scrollIntoView({ block: 'center' });
+})();
+</script>
+{% endif %}
+
+</body>
+</html>

@@ -1,0 +1,138 @@
+{% extends 'dashboard/base.html' %}
+
+{% block content %}
+
+<div class="card-box">
+
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+        <div>
+            <h3 class="mb-0">Permissions: {{ staff.username }}</h3>
+            <div class="text-muted small">
+                {{ staff.get_full_name|default:"" }}
+                {% if not staff.is_active %}<span class="badge bg-secondary">Login disabled</span>{% endif %}
+            </div>
+        </div>
+        <a href="{% url 'permission_list' %}" class="btn btn-secondary btn-sm">All staff</a>
+    </div>
+
+    {% if copied_from %}
+    <div class="alert alert-warning small">
+        Showing permissions copied from <strong>{{ copied_from.username }}</strong>. Nothing is saved until you click <strong>Save permissions</strong>.
+    </div>
+    {% endif %}
+
+    <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+        <span class="small text-muted">Quick start:</span>
+        {% for key, preset in presets.items %}
+            <button type="button" class="btn btn-sm btn-outline-primary" data-preset="{{ key }}">{{ preset.0 }}</button>
+        {% endfor %}
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-preset="none">Clear all</button>
+
+        <form method="get" class="ms-auto d-flex gap-2">
+            <select name="copy_from" class="form-select form-select-sm" required>
+                <option value="">Copy from staff...</option>
+                {% for u in others %}<option value="{{ u.pk }}">{{ u.username }}</option>{% endfor %}
+            </select>
+            <button class="btn btn-sm btn-outline-secondary">Load</button>
+        </form>
+    </div>
+
+    <form method="post" id="permForm">
+        {% csrf_token %}
+        <div class="table-responsive">
+        <table class="table table-bordered align-middle">
+            <thead class="table-light">
+            <tr>
+                <th>Module</th>
+                {% for action, label in actions %}
+                <th class="text-center">
+                    {{ label }}<br>
+                    <input type="checkbox" class="form-check-input col-toggle" data-action="{{ action }}" title="Tick all {{ label }}">
+                </th>
+                {% endfor %}
+                <th class="text-center">All</th>
+            </tr>
+            </thead>
+            <tbody>
+            {% for row in rows %}
+            <tr data-module="{{ row.code }}">
+                <td><strong>{{ row.label }}</strong></td>
+                {% for action, checked in row.flags %}
+                <td class="text-center">
+                    <input type="checkbox" class="form-check-input perm" name="{{ row.code }}__{{ action }}"
+                           data-action="{{ action }}" {% if checked %}checked{% endif %}>
+                </td>
+                {% endfor %}
+                <td class="text-center"><input type="checkbox" class="form-check-input row-toggle" title="Tick whole row"></td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        <p class="small text-muted">Ticking Add, Edit or Delete also gives View. Reports covers every report under the Reports menu.</p>
+        <button class="btn btn-primary">Save permissions</button>
+    </form>
+
+</div>
+
+<div class="card-box">
+    <h5>History for {{ staff.username }}</h5>
+    <table class="table table-sm">
+        <tbody>
+        {% for log in logs %}
+        <tr>
+            <td class="text-nowrap small">{{ log.created_at|date:"Y-m-d H:i" }}</td>
+            <td class="small">{{ log.changed_by|default:"-" }}</td>
+            <td class="small">{{ log.summary|linebreaksbr }}</td>
+        </tr>
+        {% empty %}
+        <tr><td class="text-muted">No changes recorded yet.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{{ presets_json|json_script:"perm-presets" }}
+
+<script>
+(function () {
+    const form = document.getElementById('permForm');
+    const presets = JSON.parse(document.getElementById('perm-presets').textContent);
+    const letters = {V: 'can_view', A: 'can_add', E: 'can_edit', D: 'can_delete'};
+
+    // Add / edit / delete imply view; unticking view clears the rest.
+    form.addEventListener('change', function (e) {
+        const box = e.target;
+        const row = box.closest('tr');
+        if (box.classList.contains('row-toggle')) {
+            row.querySelectorAll('.perm').forEach(c => c.checked = box.checked);
+            return;
+        }
+        if (box.classList.contains('col-toggle')) {
+            form.querySelectorAll('.perm[data-action="' + box.dataset.action + '"]').forEach(c => {
+                c.checked = box.checked;
+                c.dispatchEvent(new Event('change', {bubbles: true}));
+            });
+            return;
+        }
+        if (!box.classList.contains('perm')) return;
+        const view = row.querySelector('.perm[data-action="can_view"]');
+        if (box.checked && box.dataset.action !== 'can_view') view.checked = true;
+        if (!box.checked && box.dataset.action === 'can_view') {
+            row.querySelectorAll('.perm').forEach(c => c.checked = false);
+        }
+    });
+
+    document.querySelectorAll('[data-preset]').forEach(btn => btn.addEventListener('click', function () {
+        const preset = presets[btn.dataset.preset] || {};
+        form.querySelectorAll('tbody tr').forEach(row => {
+            const flags = preset[row.dataset.module] || '';
+            row.querySelectorAll('.perm').forEach(c => {
+                c.checked = Object.keys(letters).some(l => flags.includes(l) && letters[l] === c.dataset.action);
+            });
+        });
+    }));
+})();
+</script>
+
+{% endblock %}

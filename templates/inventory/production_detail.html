@@ -1,0 +1,60 @@
+{% extends 'dashboard/base.html' %}
+
+{% block content %}
+
+<div class="card-box">
+
+    <div class="d-flex justify-content-between align-items-center">
+        <h3 class="mb-0">Production batch {{ production.batch_number }}</h3>
+        <div>
+            <button onclick="window.print()" class="btn btn-outline-secondary btn-sm"><i class="bi bi-printer"></i> Print</button>
+            <a href="{% url 'production_list' %}" class="btn btn-secondary btn-sm">Back</a>
+        </div>
+    </div>
+
+    <hr>
+
+    <div class="row mb-3">
+        <div class="col-md-4"><small class="text-muted d-block">Date</small>{{ production.production_date }}</div>
+        <div class="col-md-4"><small class="text-muted d-block">Entered by</small>{{ production.created_by|default:"-" }}</div>
+        <div class="col-md-4"><small class="text-muted d-block">Entered at</small>{{ production.created_at|date:"Y-m-d H:i" }}</div>
+    </div>
+
+    <h5>Output</h5>
+    <table class="table table-bordered">
+        <thead class="table-light"><tr><th>Product</th><th class="text-end">Produced</th><th class="text-end">Wasted</th></tr></thead>
+        <tbody>
+        {% for i in items %}
+        <tr><td>{{ i.product.name }}</td><td class="text-end">{{ i.quantity_produced }} {{ i.product.unit }}</td><td class="text-end">{{ i.quantity_wasted }}</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+
+    <h5 class="mt-4">Materials moved on {{ production.production_date }}</h5>
+    <p class="small text-muted">All material issues and returns dated the same day, as a guide to what this batch used.</p>
+    <div class="row">
+        <div class="col-md-6">
+            <table class="table table-sm table-bordered">
+                <thead class="table-light"><tr><th>Issued</th><th class="text-end">Qty</th></tr></thead>
+                <tbody>
+                {% for r in issued %}<tr><td>{{ r.raw_material__name }}</td><td class="text-end">{{ r.qty }} {{ r.raw_material__unit }}</td></tr>
+                {% empty %}<tr><td colspan="2" class="text-muted">None</td></tr>{% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="col-md-6">
+            <table class="table table-sm table-bordered">
+                <thead class="table-light"><tr><th>Returned</th><th class="text-end">Qty</th></tr></thead>
+                <tbody>
+                {% for r in returned %}<tr><td>{{ r.raw_material__name }}</td><td class="text-end">{{ r.qty }} {{ r.raw_material__unit }}</td></tr>
+                {% empty %}<tr><td colspan="2" class="text-muted">None</td></tr>{% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {% if production.remarks %}<p class="text-muted"><strong>Remarks:</strong> {{ production.remarks }}</p>{% endif %}
+
+</div>
+
+{% endblock %}

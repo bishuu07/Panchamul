@@ -4,9 +4,14 @@
 
 <div class="card-box">
 
-    <h3>New Raw Material Purchase</h3>
+    <h3>{% if purchase %}Edit Purchase {{ purchase.invoice_number }}{% else %}New Raw Material Purchase{% endif %}</h3>
+    {% if purchase %}<p class="text-muted small">Payments for this invoice are managed on the Supplier Payments page. Changing items moves only the stock difference.</p>{% endif %}
 
     <hr>
+
+    {% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
+
+    {% include 'partials/form_errors.html' %}
 
     <form method="POST" onsubmit="return prepareData()">
 
@@ -62,6 +67,7 @@
         
             Save Purchase
         </button>
+        {% if purchase %}<a href="{% url 'purchase_detail' purchase.pk %}" class="btn btn-outline-secondary">Cancel</a>{% endif %}
 
     </form>
 
@@ -69,7 +75,7 @@
 
 <script>
 
-function addRow(){
+function addRow(material, quantity, rate){
 
     let row = `
     <tr>
@@ -127,12 +133,17 @@ function addRow(){
     </tr>
     `;
 
-    document.querySelector(
-        '#item-table tbody'
-    ).insertAdjacentHTML(
-        'beforeend',
-        row
-    );
+    let body = document.querySelector('#item-table tbody');
+
+    body.insertAdjacentHTML('beforeend', row);
+
+    let tr = body.lastElementChild;
+
+    if (material !== undefined) {
+        tr.querySelector('.material').value = String(material);
+        tr.querySelector('.quantity').value = quantity;
+        tr.querySelector('.rate').value = rate;
+    }
 }
 
 function removeRow(btn){
@@ -210,5 +221,14 @@ function prepareData(){
 }
 
 </script>
+
+{% if initial_items %}
+{{ initial_items|json_script:"initial-items" }}
+<script>
+JSON.parse(document.getElementById('initial-items').textContent).forEach(function (i) {
+    addRow(i.material, i.quantity, i.rate);
+});
+</script>
+{% endif %}
 
 {% endblock %}

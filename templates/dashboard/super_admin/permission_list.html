@@ -4,51 +4,82 @@
 
 <div class="card-box">
 
-<h2>Permission List</h2>
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <h3 class="mb-0">Staff Permissions</h3>
+        <a href="{% url 'staff_create' %}" class="btn btn-success btn-sm">Add Staff</a>
+    </div>
+    <p class="text-muted small">
+        <span class="perm-flag on">V</span> view &nbsp;
+        <span class="perm-flag on">A</span> add &nbsp;
+        <span class="perm-flag on">E</span> edit &nbsp;
+        <span class="perm-flag on">D</span> delete. Super admins always have full access.
+        Click a staff member to change their access.
+    </p>
 
-<table class="table table-bordered">
-
-<thead>
-
-<tr>
-
-<th>User</th>
-<th>Module</th>
-<th>View</th>
-<th>Add</th>
-<th>Edit</th>
-<th>Delete</th>
-
-</tr>
-
-</thead>
-
-<tbody>
-
-{% for p in permissions %}
-
-<tr>
-
-<td>{{ p.user.username }}</td>
-
-<td>{{ p.module }}</td>
-
-<td>{{ p.can_view }}</td>
-
-<td>{{ p.can_add }}</td>
-
-<td>{{ p.can_edit }}</td>
-
-<td>{{ p.can_delete }}</td>
-
-</tr>
-
-{% endfor %}
-
-</tbody>
-
-</table>
+    <div class="table-responsive">
+    <table class="table table-bordered table-hover align-middle perm-table">
+        <thead class="table-light">
+        <tr>
+            <th>Staff</th>
+            {% for code, label in modules %}<th class="text-center small" title="{{ label }}">{{ label }}</th>{% endfor %}
+            <th>Login</th>
+        </tr>
+        </thead>
+        <tbody>
+        {% for r in rows %}
+        <tr class="{% if not r.user.is_active %}table-secondary{% endif %}">
+            <td class="text-nowrap">
+                <a href="{% url 'permission_edit' r.user.pk %}" class="fw-bold">{{ r.user.username }}</a>
+                <div class="small text-muted">{{ r.user.get_full_name }}</div>
+            </td>
+            {% for cell in r.cells %}
+            <td class="text-center text-nowrap">
+                {% if cell %}{% for letter in cell %}<span class="perm-flag on">{{ letter }}</span>{% endfor %}{% else %}<span class="text-muted">-</span>{% endif %}
+            </td>
+            {% endfor %}
+            <td class="text-nowrap">
+                <form method="post" action="{% url 'staff_toggle_active' r.user.pk %}">
+                    {% csrf_token %}
+                    {% if r.user.is_active %}
+                        <button class="btn btn-sm btn-outline-danger" onclick="return confirm('Stop {{ r.user.username|escapejs }} from logging in?');">Disable</button>
+                    {% else %}
+                        <button class="btn btn-sm btn-outline-success">Enable</button>
+                    {% endif %}
+                </form>
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="{{ modules|length|add:2 }}" class="text-center text-muted">No company staff yet.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
 
 </div>
+
+<div class="card-box">
+    <h5>Recent changes</h5>
+    <table class="table table-sm">
+        <thead><tr><th>When</th><th>Staff</th><th>Changed by</th><th>What changed</th></tr></thead>
+        <tbody>
+        {% for log in logs %}
+        <tr>
+            <td class="text-nowrap small">{{ log.created_at|date:"Y-m-d H:i" }}</td>
+            <td>{{ log.user }}</td>
+            <td>{{ log.changed_by|default:"-" }}</td>
+            <td class="small">{{ log.summary|linebreaksbr }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="4" class="text-muted">No changes recorded yet.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<style>
+.perm-flag{display:inline-block;width:1.25rem;font-size:.72rem;font-weight:700;border-radius:4px;text-align:center;margin:0 1px}
+.perm-flag.on{background:#e0f2fe;color:#0369a1}
+.perm-table th{font-weight:600;vertical-align:bottom}
+</style>
 
 {% endblock %}

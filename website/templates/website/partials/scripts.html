@@ -1,0 +1,54 @@
+<!-- messages (login/logout, contact form, ...) -->
+{% if messages %}
+<div class="site-toasts" aria-live="polite" aria-atomic="true">
+  {% for message in messages %}
+    <div class="toast align-items-center text-bg-{% if message.tags == 'error' %}danger{% elif message.tags == 'success' %}success{% elif message.tags == 'warning' %}warning{% else %}primary{% endif %} mb-2" role="status" data-bs-delay="6000">
+      <div class="d-flex">
+        <div class="toast-body">{{ message }}</div>
+        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<button type="button" class="back-to-top" id="backToTop" aria-label="Back to top" title="Back to top">
+  <i class="bi bi-arrow-up"></i>
+</button>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+(() => {
+  /* toasts */
+  document.querySelectorAll('.site-toasts .toast').forEach(el => bootstrap.Toast.getOrCreateInstance(el).show());
+
+  /* back to top */
+  const top = document.getElementById('backToTop');
+  const onScroll = () => top.classList.toggle('show', window.scrollY > 400);
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+  top.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+
+  /* scroll reveal */
+  const reveal = document.querySelectorAll('.reveal');
+  if (!('IntersectionObserver' in window)) {
+    reveal.forEach(el => el.classList.add('show'));
+    return;
+  }
+  const io = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (!entry.isIntersecting) return;
+      entry.target.classList.add('show');
+      entry.target.dispatchEvent(new CustomEvent('revealed'));
+      io.unobserve(entry.target);
+    });
+  }, { threshold: 0.1, rootMargin: '0px 0px -8% 0px' });
+
+  reveal.forEach(el => {
+    el.querySelectorAll('.st').forEach((child, i) => {
+      if (!child.style.getPropertyValue('--i')) child.style.setProperty('--i', i);
+    });
+    io.observe(el);
+  });
+})();
+</script>

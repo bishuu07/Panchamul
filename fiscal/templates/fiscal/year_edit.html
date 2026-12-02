@@ -1,0 +1,33 @@
+{% extends 'dashboard/base.html' %}
+
+{% block content %}
+
+<div class="card-box" style="max-width:560px">
+
+    <h3>FY {{ fy.name }} dates</h3>
+    <p class="text-muted small">
+        Dates come from the official Bikram Sambat calendar (1 Shrawan to end of Ashadh).
+        Only change them if the government announces a different period.
+    </p>
+
+    {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+
+    <form method="post">
+        {% csrf_token %}
+        <div class="mb-3">
+            <label class="form-label">Start date (1 Shrawan)</label>
+            {{ form.start_date }}
+            {% for e in form.start_date.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+        </div>
+        <div class="mb-3">
+            <label class="form-label">End date (last day of Ashadh)</label>
+            {{ form.end_date }}
+            {% for e in form.end_date.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+        </div>
+        <button class="btn btn-primary">Save</button>
+        <a href="{% url 'fiscal:year_list' %}" class="btn btn-secondary">Cancel</a>
+    </form>
+
+</div>
+
+{% endblock %}

@@ -22,6 +22,7 @@
                 <th>Paid</th>
                 <th>Due</th>
                 <th>Status</th>
+                <th></th>
             </tr>
         </thead>
 
@@ -44,6 +45,19 @@
                 <td>{{ sale.due_amount }}</td>
 
                 <td>{{ sale.status }}</td>
+
+                <td class="text-nowrap">
+                    {% if is_admin or user_permissions.SALES.can_edit %}
+                    <a href="{% url 'sale_edit' sale.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
+                    {% endif %}
+                    {% if is_admin or user_permissions.SALES.can_delete %}
+                    <form method="post" action="{% url 'sale_delete' sale.pk %}" class="d-inline"
+                          onsubmit="return confirm('Delete sale {{ sale.invoice_no|escapejs }}? Goods go back to stock and its ledger entries are removed.')">
+                        {% csrf_token %}
+                        <button class="btn btn-sm btn-outline-danger">Delete</button>
+                    </form>
+                    {% endif %}
+                </td>
 
             </tr>
 

@@ -1,0 +1,85 @@
+{% extends 'dashboard/base.html' %}
+{% load humanize %}
+
+{% block content %}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h3 class="mb-0">Branding Requests</h3>
+        <small class="text-muted">Custom-label bottle orders from the website.</small>
+    </div>
+    <div class="d-flex gap-2">
+        {% if request.user.role == 'SUPER_ADMIN' or request.user.is_superuser %}
+            <a href="{% url 'branding:option_list' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-tags"></i> Branding Prices</a>
+        {% endif %}
+        <a href="{% url 'branding:apply' %}" target="_blank" rel="noopener" class="btn btn-outline-primary btn-sm"><i class="bi bi-box-arrow-up-right"></i> Public form</a>
+    </div>
+</div>
+
+<ul class="nav nav-pills small mb-3 flex-wrap">
+    <li class="nav-item">
+        <a class="nav-link py-1{% if not status %} active{% endif %}" href="?q={{ search|urlencode }}">All <span class="badge bg-light text-dark">{{ total }}</span></a>
+    </li>
+    {% for value, label, count in status_choices %}
+        <li class="nav-item">
+            <a class="nav-link py-1{% if status == value %} active{% endif %}" href="?status={{ value }}&q={{ search|urlencode }}">
+                {{ label }} <span class="badge {% if value == 'NEW' and count %}bg-danger{% else %}bg-light text-dark{% endif %}">{{ count }}</span>
+            </a>
+        </li>
+    {% endfor %}
+</ul>
+
+<form method="get" class="row g-2 mb-3">
+    <input type="hidden" name="status" value="{{ status }}">
+    <div class="col-sm-6 col-md-4">
+        <input type="search" name="q" value="{{ search }}" class="form-control form-control-sm" placeholder="Search reference, business, phone, email">
+    </div>
+    <div class="col-auto"><button class="btn btn-primary btn-sm">Search</button></div>
+</form>
+
+<div class="table-responsive">
+    <table class="table table-hover align-middle bg-white">
+        <thead class="table-light">
+            <tr>
+                <th>Reference</th>
+                <th>Business</th>
+                <th>Bottle</th>
+                <th class="text-end">Cartons</th>
+                <th class="text-end">Estimate</th>
+                <th class="text-end">Final price</th>
+                <th>Needed by</th>
+                <th>Status</th>
+                <th>Received</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in page %}
+                <tr style="cursor:pointer" onclick="location.href='{% url 'branding:request_detail' item.pk %}'">
+                    <td><a href="{% url 'branding:request_detail' item.pk %}" class="fw-semibold">{{ item.reference }}</a></td>
+                    <td>{{ item.business_name }}<div class="small text-muted">{{ item.contact_person }} · {{ item.phone }}</div></td>
+                    <td>{{ item.option_name }}</td>
+                    <td class="text-end">{{ item.cartons|intcomma }}</td>
+                    <td class="text-end">Rs. {{ item.estimated_total|floatformat:2|intcomma }}</td>
+                    <td class="text-end">{% if item.final_price is not None %}Rs. {{ item.final_price|floatformat:2|intcomma }}{% else %}–{% endif %}</td>
+                    <td>{{ item.needed_by|date:"d M Y"|default:"–" }}</td>
+                    <td>{% include "branding/_status_badge.html" with status=item.status label=item.get_status_display %}</td>
+                    <td class="small text-muted">{{ item.created_at|date:"d M Y" }}</td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="9" class="text-center text-muted py-4">No branding requests {% if status or search %}match your filter{% else %}yet{% endif %}.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% if page.paginator.num_pages > 1 %}
+    <nav>
+        <ul class="pagination pagination-sm">
+            {% if page.has_previous %}<li class="page-item"><a class="page-link" href="?page={{ page.previous_page_number }}&status={{ status }}&q={{ search|urlencode }}">Previous</a></li>{% endif %}
+            <li class="page-item disabled"><span class="page-link">Page {{ page.number }} of {{ page.paginator.num_pages }}</span></li>
+            {% if page.has_next %}<li class="page-item"><a class="page-link" href="?page={{ page.next_page_number }}&status={{ status }}&q={{ search|urlencode }}">Next</a></li>{% endif %}
+        </ul>
+    </nav>
+{% endif %}
+
+{% endblock %}

@@ -1,1 +1,54 @@
-<h1> dealer staff</h1>
+{% extends 'dashboard/dealer_base.html' %}
+
+{% block content %}
+
+<div class="container-fluid py-2">
+
+    <h3 class="mb-1">Welcome, {{ request.user.get_full_name|default:request.user.username }}</h3>
+    <p class="text-muted">{{ dealer.name }} · Staff</p>
+
+    <div class="row g-3">
+
+        {% if dealer_perms.SALES.can_add %}
+        <div class="col-6 col-md-3"><a href="{% url 'dealer_sale_create' %}" class="btn btn-outline-primary w-100 py-3">New Counter Sale</a></div>
+        {% endif %}
+        {% if dealer_perms.SALES.can_view %}
+        <div class="col-6 col-md-3"><a href="{% url 'dealer_sale_list' %}" class="btn btn-outline-secondary w-100 py-3">Sales List</a></div>
+        {% endif %}
+        {% if dealer_perms.VEHICLE.can_add %}
+        <div class="col-6 col-md-3"><a href="{% url 'vehicle_dispatch_create' %}" class="btn btn-outline-primary w-100 py-3">New Vehicle Dispatch</a></div>
+        {% endif %}
+        {% if dealer_perms.VEHICLE.can_view %}
+        <div class="col-6 col-md-3"><a href="{% url 'vehicle_dispatch_list' %}" class="btn btn-outline-secondary w-100 py-3">Vehicle Dispatches</a></div>
+        {% endif %}
+        {% if dealer_perms.DISPATCH.can_view %}
+        <div class="col-6 col-md-3"><a href="{% url 'dealer_dispatch_list' %}" class="btn btn-outline-secondary w-100 py-3">Company Dispatches</a></div>
+        {% endif %}
+        {% if dealer_perms.CUSTOMER.can_add %}
+        <div class="col-6 col-md-3"><a href="{% url 'dealer_customer_payment_create' %}" class="btn btn-outline-primary w-100 py-3">Customer Payment</a></div>
+        {% endif %}
+        {% if dealer_perms.CUSTOMER.can_view %}
+        <div class="col-6 col-md-3"><a href="{% url 'dealer_customer_list' %}" class="btn btn-outline-secondary w-100 py-3">Customers</a></div>
+        {% endif %}
+        {% if dealer_perms.STOCK.can_view %}
+        <div class="col-6 col-md-3"><a href="{% url 'dealer_stock_list' %}" class="btn btn-outline-secondary w-100 py-3">Stock</a></div>
+        {% endif %}
+        {% if dealer_perms.EXPENSE.can_add %}
+        <div class="col-6 col-md-3"><a href="{% url 'dealer_expense_create' %}" class="btn btn-outline-primary w-100 py-3">Add Expense</a></div>
+        {% endif %}
+        {% if dealer_perms.SPONSOR.can_add %}
+        <div class="col-6 col-md-3"><a href="{% url 'sponsor_create' %}" class="btn btn-outline-primary w-100 py-3">Give Sponsor</a></div>
+        {% endif %}
+        {% if dealer_perms.COMPANY_ACCOUNT.can_view %}
+        <div class="col-6 col-md-3"><a href="{% url 'company_ledger' %}" class="btn btn-outline-secondary w-100 py-3">Company Ledger</a></div>
+        {% endif %}
+
+    </div>
+
+    {% if not dealer_perms.SALES.can_view and not dealer_perms.VEHICLE.can_view and not dealer_perms.DISPATCH.can_view and not dealer_perms.CUSTOMER.can_view and not dealer_perms.STOCK.can_view and not dealer_perms.EXPENSE.can_view and not dealer_perms.SPONSOR.can_view and not dealer_perms.COMPANY_ACCOUNT.can_view %}
+    <div class="alert alert-warning mt-3">You have no access yet. Ask your dealer admin to give you permissions.</div>
+    {% endif %}
+
+</div>
+
+{% endblock %}

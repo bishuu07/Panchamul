@@ -1,247 +1,418 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Panchamul ERP Login</title>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <style>
-        :root {
-            --ink: #0B2E3C;
-            --deep-water: #0E4A63;
-            --teal: #1B8FA3;
-            --ripple: #63C6D9;
-            --gold: #C79A46;
-            --mist: #F1F6F7;
-            --paper: #FCFDFC;
-        }
+{% extends "website/base.html" %}
+{% load static %}
 
-        * { box-sizing: border-box; }
+{% block title %}ERP Login | Panchamul{% endblock %}
 
-        html, body {
-            height: 100%;
-            margin: 0;
-        }
+{% block extra_css %}
+<style>
+    /* Colors below are the same ones from your original login page.
+       Change them here if your site theme uses different ones. */
+    .login-wrap {
+        --deep: #0b2e3c;
+        --navy: #0e4a63;
+        --teal: #1b8fa3;
+        --sky: #63c6d9;
+        --mist: #f1f6f7;
+        --paper: #fcfdfc;
+        --line: #d9e4e7;
+        --muted: #75868b;
 
-        body {
-            font-family: 'Manrope', sans-serif;
-            background: radial-gradient(1200px 800px at 15% -10%, #14607f 0%, #0B2E3C 55%, #081f29 100%);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 24px;
-            position: relative;
-            overflow: hidden;
-        }
+        display: grid;
+        grid-template-columns: 1fr 1.1fr;
+        min-height: 500px;
+        max-width: 980px;
+        margin: 0 auto;
+        border-radius: 24px;
+        overflow: hidden;
+        box-shadow: 0 24px 60px rgba(11,46,60,.18);
+    }
 
-        /* ambient ripple rings, purely decorative */
-        body::before,
-        body::after {
-            content: "";
-            position: absolute;
-            border-radius: 50%;
-            border: 1px solid rgba(99, 198, 217, 0.18);
-            pointer-events: none;
-        }
+    /* ---------- Brand side: mountain lake with a natural spring ---------- */
+    .login-brand-side {
+        position: relative;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-start;
+        padding: 40px 44px;
+        color: #fff;
+        background: #146eb6;          /* the mountain photo's own sky colour */
+        isolation: isolate;
+    }
 
-        body::before {
-            width: 900px;
-            height: 900px;
-            left: -300px;
-            bottom: -420px;
-        }
+    .lake-scene {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        z-index: 0;
+    }
 
-        body::after {
-            width: 620px;
-            height: 620px;
-            right: -220px;
-            top: -260px;
-        }
+    /* darker sky at the top so the text reads clearly */
+    .login-brand-side::before {
+        content: "";
+        position: absolute;
+        inset: 0 0 auto 0;
+        height: 60%;
+        z-index: 1;
+        background: linear-gradient(180deg, rgba(4,32,58,.55) 0%, rgba(4,32,58,.18) 55%, rgba(4,32,58,0) 100%);
+        pointer-events: none;
+    }
 
-        .card {
-            position: relative;
-            z-index: 1;
-            width: 100%;
-            max-width: 400px;
-            background: var(--paper);
-            border-radius: 18px;
-            padding: 44px 40px 36px;
-            box-shadow:
-                0 30px 60px -20px rgba(3, 20, 27, 0.55),
-                0 0 0 1px rgba(255, 255, 255, 0.04);
-        }
+    .brand-content { position: relative; z-index: 2; text-shadow: 0 2px 10px rgba(3,25,45,.45); }
 
-        .brand {
-            text-align: center;
-            margin-bottom: 30px;
-        }
+    .brand-content .brand-logo { height: 58px; width: auto; display: block; margin: 0 0 18px -6px; }
 
-        .brand .company {
-            font-family: 'Fraunces', serif;
-            font-weight: 600;
-            font-size: 22px;
-            color: var(--ink);
-            letter-spacing: 0.02em;
-            margin: 0;
-        }
+    .brand-content .brand-line {
+        font-family: 'Lato', sans-serif;
+        font-weight: 700;
+        font-size: clamp(1.35rem, 2.4vw, 1.8rem);
+        line-height: 1.25;
+        margin: 0 0 8px;
+        max-width: 300px;
+    }
 
-        .brand .tagline {
-            font-size: 11px;
-            text-transform: uppercase;
-            letter-spacing: 0.16em;
-            color: var(--gold);
-            margin: 4px 0 16px;
-        }
+    .brand-content .company { font-size: .82rem; color: rgba(255,255,255,.8); margin: 0; }
 
-        .brand .divider {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            margin: 16px 0;
-        }
+    /* the real splash photo rises and settles like a natural spring */
+    .spring-photo {
+        transform-box: fill-box;
+        transform-origin: 50% 100%;
+        animation: surge 3.6s ease-in-out infinite;
+    }
+    @keyframes surge {
+        0%, 100% { transform: scale(.96, .92); }
+        50%      { transform: scale(1.02, 1.05); }
+    }
 
-        .brand .divider .line {
-            flex: 1;
-            height: 1px;
-            background: linear-gradient(to right, transparent, #d8e2e4, transparent);
-        }
+    .mist { animation: mist 4.5s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+    @keyframes mist { 50% { opacity: .45; transform: scale(1.15, 1.05); } }
 
-        .brand .divider .drop {
-            width: 7px;
-            height: 7px;
-            background: var(--teal);
-            border-radius: 50% 50% 50% 0;
-            transform: rotate(45deg);
-        }
+    /* rings spreading across the lake from the spring */
+    .lake-ring {
+        fill: none;
+        stroke: rgba(235,248,255,.55);
+        stroke-width: 1.2;
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: lake-ring 4.2s ease-out infinite;
+    }
+    .lake-ring.r2 { animation-delay: 1.4s; }
+    .lake-ring.r3 { animation-delay: 2.8s; }
+    @keyframes lake-ring {
+        from { transform: scale(.25); opacity: .9; }
+        to   { transform: scale(2.3); opacity: 0; }
+    }
 
-        .brand .system {
-            font-size: 15px;
-            font-weight: 700;
-            color: var(--deep-water);
-            letter-spacing: 0.06em;
-        }
+    /* ---------- Form side ---------- */
+    .login-form-side {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 36px 24px;
+        background:
+            radial-gradient(circle at 85% 85%, rgba(27,143,163,.13), transparent 35%),
+            radial-gradient(circle at 10% 10%, rgba(99,198,217,.18), transparent 35%),
+            var(--mist);
+    }
 
-        .brand .subsystem {
-            font-size: 12px;
-            color: #6b8891;
-            margin-top: 2px;
-        }
+    .login-card {
+        width: 100%;
+        max-width: 400px;
+        background: var(--paper);
+        border: 1px solid rgba(14,74,99,.08);
+        border-radius: 22px;
+        padding: 32px 32px 26px;
+        box-shadow: 0 18px 55px rgba(11,46,60,.13);
+    }
 
-        h2.login-heading {
-            display: none; /* replaced by branded header above; kept out of layout, not deleted from logic */
-        }
+    .login-card h1 {
+        font-size: 1.5rem;
+        font-weight: 700;
+        color: var(--navy);
+        margin: 0 0 4px;
+    }
 
-        form {
-            margin-top: 6px;
-        }
+    .login-card .lede {
+        color: var(--muted);
+        font-size: .88rem;
+        margin: 0 0 22px;
+    }
 
-        input[type="text"],
-        input[type="password"] {
-            width: 100%;
-            padding: 13px 14px;
-            font-size: 14px;
-            font-family: 'Manrope', sans-serif;
-            border: 1.5px solid #e0e7e8;
-            border-radius: 9px;
-            background: var(--mist);
-            color: var(--ink);
-            outline: none;
-            transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
-        }
+    .login-error {
+        display: flex;
+        gap: 9px;
+        background: #fff0f0;
+        color: #b42318;
+        border: 1px solid #ffd4d4;
+        border-radius: 10px;
+        padding: 10px 13px;
+        font-size: .84rem;
+        margin-bottom: 18px;
+    }
+    .login-error svg { flex: none; margin-top: 2px; }
 
-        input[type="text"]::placeholder,
-        input[type="password"]::placeholder {
-            color: #93a7ac;
-        }
+    .login-field { margin-bottom: 18px; }
 
-        input[type="text"]:focus,
-        input[type="password"]:focus {
-            border-color: var(--teal);
-            background: var(--paper);
-            box-shadow: 0 0 0 3px rgba(27, 143, 163, 0.15);
-        }
+    .login-field label {
+        display: block;
+        font-size: .84rem;
+        font-weight: 600;
+        color: var(--deep);
+        margin-bottom: 7px;
+    }
 
-        button[type="submit"] {
-            width: 100%;
-            margin-top: 8px;
-            padding: 13px 14px;
-            font-family: 'Manrope', sans-serif;
-            font-size: 14px;
-            font-weight: 700;
-            letter-spacing: 0.03em;
-            color: #ffffff;
-            background: linear-gradient(135deg, var(--teal), var(--deep-water));
-            border: none;
-            border-radius: 9px;
-            cursor: pointer;
-            transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
-            box-shadow: 0 10px 24px -10px rgba(14, 74, 99, 0.7);
-        }
+    .input-box { position: relative; }
 
-        button[type="submit"]:hover {
-            filter: brightness(1.06);
-            box-shadow: 0 14px 28px -10px rgba(14, 74, 99, 0.8);
-        }
+    .input-box input {
+        width: 100%;
+        padding: 13px 44px 13px 15px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: #fff;
+        font-size: .92rem;
+        color: var(--deep);
+        transition: border-color .2s, box-shadow .2s;
+    }
 
-        button[type="submit"]:active {
-            transform: translateY(1px);
-        }
+    .input-box input:focus {
+        outline: none;
+        border-color: var(--teal);
+        box-shadow: 0 0 0 3px rgba(27,143,163,.14);
+    }
 
-        .footnote {
-            text-align: center;
-            font-size: 11px;
-            color: #9fb2b7;
-            margin-top: 22px;
-            letter-spacing: 0.02em;
-        }
-    </style>
-</head>
-<body>
+    .toggle-pass {
+        position: absolute;
+        right: 6px; top: 50%;
+        transform: translateY(-50%);
+        width: 36px; height: 36px;
+        display: grid; place-items: center;
+        border: 0; background: none;
+        color: var(--muted);
+        border-radius: 8px;
+        cursor: pointer;
+    }
+    .toggle-pass:hover { color: var(--navy); }
+    .toggle-pass:focus-visible { outline: 2px solid var(--teal); }
 
-<div class="card">
-    <div class="brand">
-        <p class="company">Rajbhandari &amp; Sons</p>
-        <p class="tagline">Beverage Company</p>
-        <div class="divider">
-            <span class="line"></span>
-            <span class="drop"></span>
-            <span class="line"></span>
+    .login-button {
+        width: 100%;
+        margin-top: 6px;
+        padding: 13px;
+        border: 0;
+        border-radius: 50px;
+        background: linear-gradient(90deg, var(--navy), var(--teal));
+        color: #fff;
+        font-weight: 700;
+        cursor: pointer;
+        transition: transform .2s, box-shadow .2s;
+    }
+    .login-button:hover { transform: translateY(-2px); box-shadow: 0 9px 20px rgba(14,74,99,.2); }
+    .login-button:focus-visible { outline: 3px solid rgba(27,143,163,.4); outline-offset: 2px; }
+    .login-button[disabled] { opacity: .7; cursor: progress; transform: none; box-shadow: none; }
+
+    .login-help {
+        margin: 20px 0 0;
+        text-align: center;
+        font-size: .82rem;
+        color: var(--muted);
+    }
+
+    .login-footnote {
+        margin-top: 18px;
+        text-align: center;
+        font-size: .72rem;
+        color: #9aa9ad;
+    }
+
+    @media (max-width: 860px) {
+        .login-wrap { grid-template-columns: minmax(0, 1fr); min-height: 0; margin: 0 12px; }
+        .login-wrap > * { min-width: 0; }
+        .login-brand-side { padding: 22px 22px; min-height: 380px; }
+        .login-brand-side::before { height: 48%; background: linear-gradient(180deg, rgba(4,32,58,.72) 0%, rgba(4,32,58,.4) 60%, rgba(4,32,58,0) 100%); }
+        .brand-content .brand-logo { height: 44px; margin: 0 0 10px -5px; }
+        .brand-content .brand-line { font-size: 1.15rem; max-width: 220px; }
+        .brand-content .company { display: none; }
+        .login-form-side { padding: 20px 14px 24px; }
+        .login-card { padding: 26px 20px 22px; max-width: none; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .lake-scene * { animation: none !important; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<section class="login-wrap">
+
+    <aside class="login-brand-side">
+        <svg class="lake-scene" viewBox="0 0 600 700" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+            <defs>
+                <!-- moving water: animated fractal noise displaces the reflection -->
+                <filter id="ripple" x="-5%" y="-5%" width="110%" height="110%">
+                    <feTurbulence type="fractalNoise" baseFrequency="0.006 0.09" numOctaves="2" seed="4" result="noise">
+                        <animate attributeName="baseFrequency" dur="14s" repeatCount="indefinite"
+                                 values="0.006 0.09; 0.009 0.12; 0.006 0.09"/>
+                    </feTurbulence>
+                    <feDisplacementMap in="SourceGraphic" in2="noise" scale="16" xChannelSelector="R" yChannelSelector="G"/>
+                </filter>
+                <!-- gentle shimmer on the splash photo -->
+                <filter id="shimmer" x="-10%" y="-10%" width="120%" height="120%">
+                    <feTurbulence type="fractalNoise" baseFrequency="0.02 0.05" numOctaves="1" seed="9" result="n">
+                        <animate attributeName="baseFrequency" dur="6s" repeatCount="indefinite"
+                                 values="0.02 0.05; 0.03 0.07; 0.02 0.05"/>
+                    </feTurbulence>
+                    <feDisplacementMap in="SourceGraphic" in2="n" scale="6" xChannelSelector="R" yChannelSelector="G" result="moved"/>
+                    <feComponentTransfer in="moved">
+                        <feFuncR type="linear" slope="1.25" intercept=".04"/>
+                        <feFuncG type="linear" slope="1.25" intercept=".04"/>
+                        <feFuncB type="linear" slope="1.2" intercept=".04"/>
+                        <feFuncA type="linear" slope="1.6"/>
+                    </feComponentTransfer>
+                </filter>
+                <linearGradient id="springFadeGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset=".78" stop-color="#fff"/>
+                    <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+                </linearGradient>
+                <mask id="springFade" maskContentUnits="objectBoundingBox">
+                    <rect width="1" height="1" fill="url(#springFadeGrad)"/>
+                </mask>
+                <filter id="soft"><feGaussianBlur stdDeviation="6"/></filter>
+                <linearGradient id="lakeTint" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#1d6fa6" stop-opacity=".25"/>
+                    <stop offset=".45" stop-color="#0f4f7d" stop-opacity=".55"/>
+                    <stop offset="1" stop-color="#062e4d" stop-opacity=".9"/>
+                </linearGradient>
+                <radialGradient id="mistGrad">
+                    <stop offset="0" stop-color="#ffffff" stop-opacity=".75"/>
+                    <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+                </radialGradient>
+                <clipPath id="lakeClip"><rect x="0" y="500" width="600" height="200"/></clipPath>
+            </defs>
+
+            <!-- mountains (real photo) -->
+            <image href="{% static 'website/images/footer-mountains.webp' %}"
+                   x="-248" y="240" width="1095" height="260" preserveAspectRatio="none"/>
+
+            <!-- lake: the same photo mirrored, rippled, and tinted -->
+            <g clip-path="url(#lakeClip)">
+                <rect x="0" y="500" width="600" height="200" fill="#2f86bd"/>
+                <g filter="url(#ripple)" opacity=".8">
+                    <image href="{% static 'website/images/footer-mountains.webp' %}"
+                           x="-248" y="240" width="1095" height="260" preserveAspectRatio="none"
+                           transform="translate(0 1000) scale(1 -1)"/>
+                </g>
+                <rect x="0" y="500" width="600" height="200" fill="url(#lakeTint)"/>
+            </g>
+            <!-- soft shoreline -->
+            <rect x="-20" y="497" width="640" height="7" fill="#eaf6ff" opacity=".55" filter="url(#soft)"/>
+
+            <ellipse cx="300" cy="588" rx="190" ry="90" fill="#062e4d" opacity=".35" filter="url(#soft)"/>
+
+            <!-- rings on the water around the spring -->
+            <ellipse class="lake-ring" cx="300" cy="628" rx="60" ry="9"/>
+            <ellipse class="lake-ring r2" cx="300" cy="628" rx="60" ry="9"/>
+            <ellipse class="lake-ring r3" cx="300" cy="628" rx="60" ry="9"/>
+
+            <!-- mist where the spring breaks the surface -->
+            <ellipse class="mist" cx="300" cy="618" rx="120" ry="34" fill="url(#mistGrad)"/>
+
+            <!-- the spring: real splash photo -->
+            <g filter="url(#shimmer)" mask="url(#springFade)">
+                <image class="spring-photo" href="{% static 'website/images/splash-crown-2-4.webp' %}"
+                       x="184" y="414" width="233" height="220"/>
+            </g>
+        </svg>
+
+        <div class="brand-content">
+            <img class="brand-logo" src="{% static 'website/images/logo.webp' %}" alt="Panchamul">
+            <p class="brand-line">Pure spring water, straight from the source.</p>
+            <p class="company">Rajbhandari &amp; Sons Beverage Company</p>
         </div>
-        <div class="system">Panchamul ERP System</div>
-        <div class="subsystem">Sign in to continue</div>
+    </aside>
+
+    <div class="login-form-side">
+        <div class="login-card">
+
+            <h1>Sign in</h1>
+            <p class="lede">Use your Panchamul ERP account.</p>
+
+            {% if messages %}
+                {% for message in messages %}
+                    <div class="login-error" role="alert">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v5M12 16h.01"/></svg>
+                        <span>{{ message }}</span>
+                    </div>
+                {% endfor %}
+            {% endif %}
+
+            {% if error %}
+                <div class="login-error" role="alert">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v5M12 16h.01"/></svg>
+                    <span>{{ error }}</span>
+                </div>
+            {% endif %}
+
+            <form method="POST" action="{% url 'login' %}" id="loginForm">
+                {% csrf_token %}
+
+                <div class="login-field">
+                    <label for="username">Username</label>
+                    <div class="input-box">
+                        <input type="text" id="username" name="username"
+                               placeholder="Your username"
+                               autocomplete="username" required autofocus>
+                    </div>
+                </div>
+
+                <div class="login-field">
+                    <label for="password">Password</label>
+                    <div class="input-box">
+                        <input type="password" id="password" name="password"
+                               placeholder="Your password"
+                               autocomplete="current-password" required>
+                        <button type="button" class="toggle-pass" id="togglePass" aria-label="Show password">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <button type="submit" class="login-button" id="loginBtn">Sign in</button>
+            </form>
+
+            <p class="login-help">Forgot your password? <a href="{% url 'password_reset' %}">Reset it</a></p>
+
+            <div class="login-footnote">Panchamul ERP &middot; Internal use only</div>
+        </div>
     </div>
 
-    <h2 class="login-heading">Login</h2>
+</section>
 
-    <form method="POST">
+<script>
+    (function () {
+        var scene = document.querySelector('.lake-scene');
+        if (scene && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            scene.pauseAnimations();
+        }
 
-        {% csrf_token %}
+        var pass = document.getElementById('password');
+        var toggle = document.getElementById('togglePass');
+        var form = document.getElementById('loginForm');
+        var btn = document.getElementById('loginBtn');
 
-        <input
-            type="text"
-            name="username"
-            placeholder="Username"
-        >
+        toggle.addEventListener('click', function () {
+            var show = pass.type === 'password';
+            pass.type = show ? 'text' : 'password';
+            toggle.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+        });
 
-        <br><br>
+        form.addEventListener('submit', function () {
+            btn.disabled = true;
+            btn.textContent = 'Signing in…';
+        });
+    })();
+</script>
 
-        <input
-            type="password"
-            name="password"
-            placeholder="Password"
-        >
-
-        <br><br>
-
-        <button type="submit">
-            Login
-        </button>
-
-    </form>
-
-    <div class="footnote">Panchamul ERP &middot; Internal use only</div>
-</div>
-
-</body>
-</html>
+{% endblock %}

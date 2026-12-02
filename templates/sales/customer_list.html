@@ -60,6 +60,14 @@
 
                     </a>
 
+                    {% if is_admin or user_permissions.SALES.can_delete %}
+                    <form method="post" action="{% url 'customer_delete' customer.id %}" class="d-inline"
+                          onsubmit="return confirm('Delete {{ customer.name|escapejs }}? If they have sales or payments they are only marked inactive.')">
+                        {% csrf_token %}
+                        <button class="btn btn-sm btn-outline-danger">Delete</button>
+                    </form>
+                    {% endif %}
+
                 </td>
 
             </tr>

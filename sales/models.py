@@ -3,7 +3,6 @@ from inventory.models import Product
 from django.conf import settings
 
 
-
 class Customer(models.Model):
 
     name = models.CharField(max_length=200)
@@ -206,52 +205,6 @@ class CustomerLedger(models.Model):
             f"{self.entry_type}"
         )
 
-# class CustomerLedger(models.Model):
-
-#     ENTRY_TYPES = (
-#         ('SALE', 'Sale'),
-#         ('PAYMENT', 'Payment'),
-#         ('SALES_RETURN', 'Sales Return'),
-#     )
-
-#     customer = models.ForeignKey(
-#         Customer,
-#         on_delete=models.CASCADE
-#     )
-
-#     entry_type = models.CharField(
-#         max_length=20,
-#         choices=ENTRY_TYPES
-#     )
-
-#     debit = models.DecimalField(
-#         max_digits=12,
-#         decimal_places=2,
-#         default=0
-#     )
-
-#     credit = models.DecimalField(
-#         max_digits=12,
-#         decimal_places=2,
-#         default=0
-#     )
-
-#     balance = models.DecimalField(
-#         max_digits=12,
-#         decimal_places=2,
-#         default=0
-#     )
-
-#     reference = models.CharField(
-#         max_length=100,
-#         blank=True,
-#         null=True
-#     )
-
-#     created_at = models.DateTimeField(
-#         auto_now_add=True
-#     )
-
 
 class CustomerPayment(models.Model):
 
@@ -361,3 +314,85 @@ class SalesReturnItem(models.Model):
     def __str__(self):
         return self.product.name
     
+
+
+from django.db.models.signals import post_delete  # noqa: E402
+
+from inventory.models import StockMovementMixin, _reverse_stock_on_delete  # noqa: E402
+
+
+class CompanySponsor(StockMovementMixin, models.Model):
+    """Goods the company gives away free as sponsorship (events, clubs,
+    customers, promotions). Takes the quantity out of finished stock and
+    posts a SPONSOR row to the stock ledger; editing applies the
+    difference and deleting puts the goods back."""
+
+    stock_target = 'product'
+    stock_fk = 'product'
+    stock_qty_field = 'quantity'
+    stock_direction = -1
+    ledger_type = 'SPONSOR'
+
+    def ledger_info(self):
+        return (
+            self.sponsor_date,
+            f'Sponsor #{self.pk}: {self.recipient_name}',
+            self.created_by,
+        )
+
+    sponsor_date = models.DateField()
+
+    product = models.ForeignKey(
+        Product,
+        on_delete=models.PROTECT,
+        related_name='company_sponsors'
+    )
+
+    quantity = models.DecimalField(
+        max_digits=12,
+        decimal_places=2
+    )
+
+    customer = models.ForeignKey(
+        Customer,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='sponsors',
+        help_text='Optional: pick a customer if the sponsor went to one.'
+    )
+
+    recipient = models.CharField(
+        max_length=200,
+        blank=True,
+        help_text='Event, club, school or person (if not a customer).'
+    )
+
+    purpose = models.CharField(
+        max_length=300,
+        blank=True
+    )
+
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-sponsor_date', '-id']
+
+    @property
+    def recipient_name(self):
+        if self.customer_id:
+            return self.customer.name
+        return self.recipient or '-'
+
+    def __str__(self):
+        return f'{self.product} x {self.quantity} -> {self.recipient_name}'
+
+
+post_delete.connect(_reverse_stock_on_delete, sender=CompanySponsor)

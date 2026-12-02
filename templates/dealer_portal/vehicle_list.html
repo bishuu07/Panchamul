@@ -350,6 +350,8 @@
 
                         <th>Status</th>
 
+                        <th></th>
+
                     </tr>
 
                 </thead>
@@ -408,6 +410,19 @@
 
                         </td>
 
+                        <td class="text-nowrap">
+                            {% if dealer_perms.VEHICLE.can_edit %}
+                            <a href="{% url 'vehicle_edit' vehicle.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
+                            {% endif %}
+                            {% if dealer_perms.VEHICLE.can_delete %}
+                            <form method="post" action="{% url 'vehicle_delete' vehicle.pk %}" class="d-inline"
+                                  onsubmit="return confirm('Delete vehicle {{ vehicle.vehicle_no|escapejs }}? If it has dispatches it is only marked inactive.')">
+                                {% csrf_token %}
+                                <button class="btn btn-sm btn-outline-danger">Delete</button>
+                            </form>
+                            {% endif %}
+                        </td>
+
                     </tr>
 
                     {% empty %}
@@ -415,7 +430,7 @@
                     <tr>
 
                         <td
-                            colspan="5"
+                            colspan="6"
                             class="empty-state"
                         >
 

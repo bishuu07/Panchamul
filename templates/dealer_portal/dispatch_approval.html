@@ -1,0 +1,136 @@
+{% extends 'dashboard/dealer_base.html' %}
+{% load humanize %}
+
+{% block content %}
+
+<div class="card-box">
+
+    <h3>{% if edit_mode %}Correct Dispatch Receipt{% else %}Approve Dispatch{% endif %}</h3>
+
+    <div class="row mb-3">
+        <div class="col-auto"><small class="text-muted d-block">Dispatch No</small><strong>{{ dispatch.dispatch_no }}</strong></div>
+        <div class="col-auto"><small class="text-muted d-block">Date</small>{{ dispatch.dispatch_date }}</div>
+        <div class="col-auto"><small class="text-muted d-block">Dispatch value</small>Rs. {{ dispatch.total_amount|floatformat:2|intcomma }}</div>
+        {% if edit_mode %}
+        <div class="col-auto"><small class="text-muted d-block">Currently charged</small>Rs. {{ dispatch.charged_amount|floatformat:2|intcomma }}</div>
+        {% endif %}
+    </div>
+
+    <div class="alert alert-info small">
+        For every product, account for all dispatched units:
+        <strong>Received</strong> goes into your stock and is charged to you.
+        <strong>Wasted</strong> and <strong>Leakage</strong> are transit losses and are <u>not</u> charged.
+        <strong>Returned</strong> goes back to the company and is not charged.
+        The company is notified when you {% if edit_mode %}change{% else %}approve{% endif %} this.
+    </div>
+
+    {% if errors %}
+    <div class="alert alert-danger">
+        <ul class="mb-0">{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+
+    <form method="POST" id="receipt-form">
+
+        {% csrf_token %}
+
+        <div class="table-responsive">
+        <table class="table table-bordered align-middle">
+            <thead class="table-light">
+            <tr>
+                <th>Product</th>
+                <th class="text-end">Dispatched</th>
+                <th>Received</th>
+                <th>Wasted</th>
+                <th>Leakage</th>
+                <th>Returned to company</th>
+                <th class="text-end">Accounted</th>
+                <th class="text-end">You are charged</th>
+            </tr>
+            </thead>
+            <tbody>
+            {% for item in items %}
+            <tr data-dispatched="{{ item.dispatched_qty }}" data-rate="{{ item.rate }}">
+                <td>{{ item.product.name }}<div class="small text-muted">Rs. {{ item.rate|floatformat:2|intcomma }} each</div></td>
+                <td class="text-end">{{ item.dispatched_qty }}</td>
+                <td><input type="number" step="0.01" min="0" class="form-control qty" required
+                           name="received_{{ item.id }}"
+                           value="{% if edit_mode %}{{ item.received_qty }}{% else %}{{ item.dispatched_qty }}{% endif %}"></td>
+                <td><input type="number" step="0.01" min="0" class="form-control qty" required
+                           name="wasted_{{ item.id }}" value="{{ item.damaged_qty|default:0 }}"></td>
+                <td><input type="number" step="0.01" min="0" class="form-control qty" required
+                           name="leakage_{{ item.id }}" value="{{ item.leakage_qty|default:0 }}"></td>
+                <td><input type="number" step="0.01" min="0" class="form-control qty" required
+                           name="returned_{{ item.id }}" value="{{ item.returned_qty|default:0 }}"></td>
+                <td class="text-end"><span class="item-total">0</span></td>
+                <td class="text-end"><span class="item-charge">0</span></td>
+            </tr>
+            {% endfor %}
+            </tbody>
+            <tfoot>
+            <tr class="fw-bold">
+                <td colspan="7" class="text-end">Total charged to you</td>
+                <td class="text-end">Rs. <span id="grand-charge">0</span></td>
+            </tr>
+            </tfoot>
+        </table>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="receipt_remarks">Remarks for the company (optional)</label>
+            <textarea class="form-control" id="receipt_remarks" name="receipt_remarks" rows="2"
+                      placeholder="e.g. 3 cartons torn during unloading">{{ remarks|default:"" }}</textarea>
+        </div>
+
+        <button type="submit" class="btn btn-success">
+            {% if edit_mode %}Save Correction{% else %}Approve Dispatch{% endif %}
+        </button>
+        <a href="{% url 'dealer_dispatch_list' %}" class="btn btn-secondary">Cancel</a>
+
+    </form>
+
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+
+    const form = document.getElementById('receipt-form');
+
+    function update() {
+        let grand = 0;
+        let ok = true;
+
+        form.querySelectorAll('tbody tr').forEach(function (row) {
+            const values = [...row.querySelectorAll('.qty')].map(i => parseFloat(i.value) || 0);
+            const total = values.reduce((a, b) => a + b, 0);
+            const dispatched = parseFloat(row.dataset.dispatched) || 0;
+            const charge = values[0] * (parseFloat(row.dataset.rate) || 0);
+
+            const totalEl = row.querySelector('.item-total');
+            totalEl.textContent = total.toFixed(2) + ' / ' + dispatched.toFixed(2);
+            const match = Math.abs(total - dispatched) < 0.005;
+            totalEl.className = 'item-total ' + (match ? 'text-success' : 'text-danger fw-bold');
+            ok = ok && match;
+
+            row.querySelector('.item-charge').textContent = charge.toFixed(2);
+            grand += charge;
+        });
+
+        document.getElementById('grand-charge').textContent = grand.toFixed(2);
+        return ok;
+    }
+
+    form.querySelectorAll('.qty').forEach(i => i.addEventListener('input', update));
+
+    form.addEventListener('submit', function (e) {
+        if (!update()) {
+            e.preventDefault();
+            alert('For each product, Received + Wasted + Leakage + Returned must equal the dispatched quantity.');
+        }
+    });
+
+    update();
+});
+</script>
+
+{% endblock %}

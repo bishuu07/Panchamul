@@ -4,15 +4,19 @@
 
 <div class="card-box">
 
-    <h3>New Dispatch</h3>
+    <h3>{% if dispatch %}Edit Dispatch {{ dispatch.dispatch_no }}{% else %}New Dispatch{% endif %}</h3>
 
-    {% if error %}
-    <div class="alert alert-danger">
-        {{ error }}
-    </div>
+    {% if dispatch %}
+    <p class="text-muted small">This dispatch has not been received by the dealer yet. Saving puts the old goods back in stock and takes out the new list.</p>
     {% endif %}
 
-    <form method="POST">
+    {% if error %}
+    <div class="alert alert-danger">{{ error }}</div>
+    {% endif %}
+
+    {% include 'partials/form_errors.html' %}
+
+    <form method="POST" onsubmit="return prepareItems()">
 
         {% csrf_token %}
 
@@ -20,102 +24,70 @@
 
         <hr>
 
-        <h5>Add Products</h5>
+        <h5>Products</h5>
 
-        <div class="row">
-
+        <div class="row g-2 align-items-end">
             <div class="col-md-5">
-
-                <select id="product"
-                        class="form-control">
-
+                <select id="product" class="form-select">
                     {% for p in products %}
-
-                    <option value="{{ p.id }}">
-
-                        {{ p.name }}
-                        (Stock: {{ p.current_stock }})
-
-                    </option>
-
+                    <option value="{{ p.id }}" data-name="{{ p.name }}">{{ p.name }} (Stock: {{ p.current_stock }})</option>
                     {% endfor %}
-
                 </select>
-
             </div>
-
-          <div class="col-md-2">
-            <input type="number"
-                step="0.01"
-                id="qty"
-                class="form-control"
-                placeholder="Quantity">
-        </div>
-
-        <div class="col-md-2">
-            <input type="number"
-                step="0.01"
-                id="rate"
-                class="form-control"
-                placeholder="Rate">
-        </div>
-
-
-
             <div class="col-md-2">
-
-                <button type="button"
-                        class="btn btn-success"
-                        onclick="addItem()">
-
-                    Add
-
-                </button>
-
+                <input type="number" step="0.01" min="0" id="qty" class="form-control" placeholder="Quantity">
             </div>
-
+            <div class="col-md-2">
+                <input type="number" step="0.01" min="0" id="rate" class="form-control" placeholder="Rate">
+            </div>
+            <div class="col-md-2">
+                <button type="button" class="btn btn-success" onclick="addItem()">Add</button>
+            </div>
         </div>
 
         <hr>
 
         <table class="table table-bordered">
-
             <thead>
-
                 <tr>
-
-                    <tr>
-                        <th>Product</th>
-                        <th>Quantity</th>
-                        <th>Rate</th>
-                        <th>Amount</th>
-                    </tr>
-
+                    <th>Product</th>
+                    <th class="text-end">Quantity</th>
+                    <th class="text-end">Rate</th>
+                    <th class="text-end">Amount</th>
+                    <th></th>
                 </tr>
-
             </thead>
-
             <tbody id="itemsTable"></tbody>
-
+            <tfoot>
+                <tr class="fw-bold">
+                    <td colspan="3" class="text-end">Total</td>
+                    <td class="text-end" id="grandTotal">0.00</td>
+                    <td></td>
+                </tr>
+            </tfoot>
         </table>
 
-        <input type="hidden"
-               name="items_json"
-               id="items_json">
+        <input type="hidden" name="items_json" id="items_json">
 
-        <button class="btn btn-primary">
-
-            Save Dispatch
-
-        </button>
+        <button class="btn btn-primary">Save Dispatch</button>
+        {% if dispatch %}<a href="{% url 'dispatch_detail' dispatch.pk %}" class="btn btn-outline-secondary">Cancel</a>{% endif %}
 
     </form>
 
 </div>
 
+{{ initial_items|json_script:"initial-items" }}
+
 <script>
 
-let items = [];
+let items = JSON.parse(document.getElementById('initial-items').textContent || '[]');
+
+items.forEach(function (item) {
+    if (!item.product_name) {
+        let opt = document.querySelector('#product option[value="' + item.product + '"]');
+        item.product_name = opt ? opt.dataset.name : 'Product #' + item.product;
+    }
+});
 
 function addItem() {
 
@@ -123,30 +95,16 @@ function addItem() {
     let qty = document.getElementById('qty').value;
     let rate = document.getElementById('rate').value;
 
-    if(qty === '' || rate === '') {
+    if (qty === '' || rate === '' || parseFloat(qty) <= 0) {
         alert('Enter quantity and rate');
         return;
     }
 
-    let amount =
-        parseFloat(qty) *
-        parseFloat(rate);
-
     items.push({
-
         product: product.value,
-
-        product_name:
-            product.options[
-                product.selectedIndex
-            ].text,
-
+        product_name: product.options[product.selectedIndex].dataset.name,
         quantity: qty,
-
-        rate: rate,
-
-        amount: amount
-
+        rate: rate
     });
 
     renderTable();
@@ -155,31 +113,57 @@ function addItem() {
     document.getElementById('rate').value = '';
 }
 
+function removeItem(index) {
+    items.splice(index, 1);
+    renderTable();
+}
 
 function renderTable() {
 
-    let html = '';
+    let body = document.getElementById('itemsTable');
+    body.innerHTML = '';
+    let total = 0;
 
-    items.forEach(item => {
+    items.forEach(function (item, index) {
 
-       html += `
-        <tr>
-            <td>${item.product_name}</td>
-            <td>${item.quantity}</td>
-            <td>${item.rate}</td>
-            <td>${item.amount}</td>
-        </tr>
-        `;
+        let amount = parseFloat(item.quantity) * parseFloat(item.rate);
+        total += amount;
+
+        let tr = document.createElement('tr');
+
+        [item.product_name, item.quantity, item.rate, amount.toFixed(2)].forEach(function (value, i) {
+            let td = document.createElement('td');
+            td.textContent = value;
+            if (i > 0) td.className = 'text-end';
+            tr.appendChild(td);
+        });
+
+        let td = document.createElement('td');
+        let btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn btn-sm btn-outline-danger';
+        btn.textContent = 'Remove';
+        btn.onclick = function () { removeItem(index); };
+        td.appendChild(btn);
+        tr.appendChild(td);
+
+        body.appendChild(tr);
     });
 
-    document.getElementById(
-        'itemsTable'
-    ).innerHTML = html;
-
-    document.getElementById(
-        'items_json'
-    ).value = JSON.stringify(items);
+    document.getElementById('grandTotal').textContent = total.toFixed(2);
+    document.getElementById('items_json').value = JSON.stringify(items);
 }
+
+function prepareItems() {
+    if (items.length === 0) {
+        alert('Please add at least one product.');
+        return false;
+    }
+    document.getElementById('items_json').value = JSON.stringify(items);
+    return true;
+}
+
+renderTable();
 
 </script>
 

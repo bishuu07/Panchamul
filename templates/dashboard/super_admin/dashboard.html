@@ -1,4 +1,5 @@
 {% extends 'dashboard/base.html' %}
+{% load humanize %}
 
 {% block content %}
 
@@ -70,6 +71,13 @@
         margin: 0;
     }
 
+    @media (max-width: 767.98px) {
+        .card-box { padding: 14px 10px; }
+        .card-box h2 { font-size: 24px; }
+        .card-box h3 { font-size: 17px; }
+        .card-box h6 { font-size: 10px; letter-spacing: .05em; }
+    }
+
     .card-box.mt-4 {
         padding: 22px 24px 10px;
     }
@@ -124,30 +132,30 @@
 
 <!-- FIRST ROW -->
 
-<div class="row">
+<div class="row g-3">
 
-    <div class="col-md-3">
+    <div class="col-6 col-md-3">
         <div class="card-box text-center">
             <h6>Total Dealers</h6>
             <h2>{{ total_dealers }}</h2>
         </div>
     </div>
 
-    <div class="col-md-3">
+    <div class="col-6 col-md-3">
         <div class="card-box text-center">
             <h6>Company Staff</h6>
             <h2>{{ total_company_staff }}</h2>
         </div>
     </div>
 
-    <div class="col-md-3">
+    <div class="col-6 col-md-3">
         <div class="card-box text-center">
             <h6>Dealer Staff</h6>
             <h2>{{ total_dealer_staff }}</h2>
         </div>
     </div>
 
-    <div class="col-md-3">
+    <div class="col-6 col-md-3">
         <div class="card-box text-center">
             <h6>Total Vehicles</h6>
             <h2>{{ total_vehicles }}</h2>
@@ -158,30 +166,30 @@
 
 <!-- SECOND ROW -->
 
-<div class="row mt-3">
+<div class="row g-3 mt-0">
 
-    <div class="col-md-3">
+    <div class="col-6 col-md-3">
         <div class="card-box text-center">
             <h6>Total Products</h6>
             <h2>{{ total_products }}</h2>
         </div>
     </div>
 
-    <div class="col-md-3">
+    <div class="col-6 col-md-3">
         <div class="card-box text-center">
             <h6>Customers</h6>
             <h2>{{ total_customers }}</h2>
         </div>
     </div>
 
-    <div class="col-md-3">
+    <div class="col-6 col-md-3">
         <div class="card-box text-center">
             <h6>Suppliers</h6>
             <h2>{{ total_suppliers }}</h2>
         </div>
     </div>
 
-    <div class="col-md-3">
+    <div class="col-6 col-md-3">
         <div class="card-box text-center">
             <h6>Employees</h6>
             <h2>{{ total_employees }}</h2>
@@ -192,67 +200,37 @@
 
 <!-- THIRD ROW -->
 
-<div class="row mt-3">
+<div class="row g-3 mt-0">
 
-    <div class="col-md-3">
+    <div class="col-6 col-md-3">
         <div class="card-box text-center">
             <h6>Company Sales</h6>
-            <h3>Rs. {{ company_sales }}</h3>
+            <h3>Rs. {{ company_sales|floatformat:0|intcomma }}</h3>
+            <small class="text-muted">direct sales, this period</small>
         </div>
     </div>
 
-    <div class="col-md-3">
+    <div class="col-6 col-md-3">
         <div class="card-box text-center">
-            <h6>Vehicle Sales</h6>
-            <h3>Rs. {{ vehicle_sales }}</h3>
+            <h6>Dealer Sales</h6>
+            <h3>Rs. {{ summary_totals.total_sales|floatformat:0|intcomma }}</h3>
+            <small class="text-muted">counter + vehicle, this period</small>
         </div>
     </div>
 
-    <div class="col-md-3">
+    <div class="col-6 col-md-3">
         <div class="card-box text-center">
-            <h6>Outstanding</h6>
-            <h3>Rs. {{ dealer_outstanding }}</h3>
+            <h6>Dealers Owe</h6>
+            <h3>Rs. {{ dealer_outstanding|floatformat:0|intcomma }}</h3>
+            <small class="text-muted">as of today</small>
         </div>
     </div>
 
-    <div class="col-md-3">
+    <div class="col-6 col-md-3">
         <div class="card-box text-center">
-            <h6>Payments Received</h6>
-            <h3>Rs. {{ total_payments }}</h3>
-        </div>
-    </div>
-
-</div>
-
-<!-- FOURTH ROW -->
-
-<div class="row mt-3">
-
-    <div class="col-md-3">
-        <div class="card-box text-center">
-            <h6>Raw Materials</h6>
-            <h2>{{ total_raw_materials }}</h2>
-        </div>
-    </div>
-
-    <div class="col-md-3">
-        <div class="card-box text-center">
-            <h6>Finished Products</h6>
-            <h2>{{ total_finished_products }}</h2>
-        </div>
-    </div>
-
-    <div class="col-md-3">
-        <div class="card-box text-center">
-            <h6>Manufacturing Entries</h6>
-            <h2>{{ total_production }}</h2>
-        </div>
-    </div>
-
-    <div class="col-md-3">
-        <div class="card-box text-center">
-            <h6>Purchases</h6>
-            <h2>{{ total_purchases }}</h2>
+            <h6>Dealer Payments</h6>
+            <h3>Rs. {{ total_payments|floatformat:0|intcomma }}</h3>
+            <small class="text-muted">confirmed, all time</small>
         </div>
     </div>
 
@@ -260,78 +238,82 @@
 
 <!-- DEALER SUMMARY -->
 
+{% load humanize %}
+
 <div class="card-box mt-4">
 
-    <h4>Dealer Summary</h4>
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+        <div>
+            <h4 class="mb-0">Dealer Summary</h4>
+            <small class="text-muted">Sales for {{ period.0 }} to {{ period.1 }}. Outstanding, stock value and customer dues are as of today.</small>
+        </div>
+    </div>
 
-    <table class="table table-bordered table-hover">
+    {% include 'partials/period_filter.html' %}
 
-        <thead>
+    <div class="table-responsive">
+    <table class="table table-bordered table-hover align-middle">
 
+        <thead class="table-light">
             <tr>
-
                 <th>Dealer</th>
-
-                <th>Sales</th>
-
-                <th>Vehicle Sales</th>
-
-                <th>Outstanding</th>
-
-                <th>Stock Value</th>
-
+                <th class="text-end">Counter Sales</th>
+                <th class="text-end">Vehicle Sales</th>
+                <th class="text-end">Total Sales</th>
+                <th class="text-end" title="What the dealer owes the company">Outstanding</th>
+                <th class="text-end" title="Dealer stock at the rate the company charged">Stock Value</th>
+                <th class="text-end" title="What the dealer&#39;s customers owe the dealer">Customers Owe</th>
                 <th>Action</th>
-
             </tr>
-
         </thead>
 
         <tbody>
-
         {% for row in dealer_summary %}
-
             <tr>
-
-                <td>{{ row.dealer.name }}</td>
-
-                <td>Rs. {{ row.sales }}</td>
-
-                <td>Rs. {{ row.vehicle_sales }}</td>
-
-                <td>Rs. {{ row.outstanding }}</td>
-
-                <td>Rs. {{ row.stock }}</td>
-
                 <td>
-
-                    <a href="{% url 'super_dealer_dashboard' row.dealer.id %}"
-                       class="btn btn-primary btn-sm">
-
-                        View
-
-                    </a>
-
+                    {{ row.dealer.name }}
+                    {% if not row.dealer.is_active %}<span class="badge bg-secondary ms-1">Inactive</span>{% endif %}
+                    {% if row.pending_payments %}<div class="small text-warning">Rs. {{ row.pending_payments|floatformat:2|intcomma }} payment waiting for confirmation</div>{% endif %}
                 </td>
-
+                <td class="text-end">
+                    Rs. {{ row.counter_sales|floatformat:2|intcomma }}
+                    {% if row.counter_returns %}<div class="small text-muted">after Rs. {{ row.counter_returns|floatformat:2|intcomma }} returns</div>{% endif %}
+                </td>
+                <td class="text-end">
+                    Rs. {{ row.vehicle_sales|floatformat:2|intcomma }}
+                    {% if row.vehicle_sales %}<div class="small text-muted">Cash {{ row.vehicle_cash|floatformat:0|intcomma }} · Fonepay {{ row.vehicle_fonepay|floatformat:0|intcomma }} · Credit {{ row.vehicle_credit|floatformat:0|intcomma }}</div>{% endif %}
+                </td>
+                <td class="text-end fw-semibold">Rs. {{ row.total_sales|floatformat:2|intcomma }}</td>
+                <td class="text-end {% if row.outstanding > 0 %}text-danger{% endif %}">Rs. {{ row.outstanding|floatformat:2|intcomma }}</td>
+                <td class="text-end">Rs. {{ row.stock_value|floatformat:2|intcomma }}</td>
+                <td class="text-end">Rs. {{ row.customer_due|floatformat:2|intcomma }}</td>
+                <td class="text-nowrap">
+                    <a href="{% url 'super_dealer_dashboard' row.dealer.id %}{% if request.GET.from %}?from={{ request.GET.from }}&to={{ request.GET.to }}{% endif %}"
+                       class="btn btn-primary btn-sm">View</a>
+                </td>
             </tr>
-
         {% empty %}
-
-            <tr>
-
-                <td colspan="6" class="text-center">
-
-                    No Dealers Available
-
-                </td>
-
-            </tr>
-
+            <tr><td colspan="8" class="text-center">No Dealers Available</td></tr>
         {% endfor %}
-
         </tbody>
 
+        {% if dealer_summary %}
+        <tfoot>
+            <tr class="fw-bold">
+                <td>Total</td>
+                <td class="text-end">Rs. {{ summary_totals.counter_sales|floatformat:2|intcomma }}</td>
+                <td class="text-end">Rs. {{ summary_totals.vehicle_sales|floatformat:2|intcomma }}</td>
+                <td class="text-end">Rs. {{ summary_totals.total_sales|floatformat:2|intcomma }}</td>
+                <td class="text-end">Rs. {{ summary_totals.outstanding|floatformat:2|intcomma }}</td>
+                <td class="text-end">Rs. {{ summary_totals.stock_value|floatformat:2|intcomma }}</td>
+                <td class="text-end">Rs. {{ summary_totals.customer_due|floatformat:2|intcomma }}</td>
+                <td></td>
+            </tr>
+        </tfoot>
+        {% endif %}
+
     </table>
+    </div>
 
 </div>
 

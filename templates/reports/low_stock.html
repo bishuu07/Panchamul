@@ -1,0 +1,39 @@
+{% extends 'dashboard/base.html' %}
+
+{% block content %}
+
+<div class="card-box">
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3 class="mb-0">Low Stock</h3>
+        <a class="btn btn-sm btn-outline-success" href="?export=csv"><i class="bi bi-filetype-csv"></i> Export CSV</a>
+    </div>
+    <p class="text-muted small">Active items whose current stock is at or below the minimum set on the item.</p>
+
+    <h5>Finished products</h5>
+    <table class="table table-sm table-bordered mb-4">
+        <thead class="table-light"><tr><th>Product</th><th class="text-end">Current</th><th class="text-end">Minimum</th><th class="text-end">Shortfall</th></tr></thead>
+        <tbody>
+        {% for p in products %}
+        <tr><td>{{ p.name }}</td><td class="text-end text-danger fw-bold">{{ p.current_stock }}</td><td class="text-end">{{ p.minimum_stock }}</td><td class="text-end">{{ p.shortfall }}</td></tr>
+        {% empty %}
+        <tr><td colspan="4" class="text-center text-success">All products are above their minimum.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+
+    <h5>Raw materials</h5>
+    <table class="table table-sm table-bordered">
+        <thead class="table-light"><tr><th>Material</th><th class="text-end">Current</th><th class="text-end">Minimum</th><th class="text-end">Shortfall</th></tr></thead>
+        <tbody>
+        {% for m in materials %}
+        <tr><td>{{ m.name }}</td><td class="text-end text-danger fw-bold">{{ m.current_stock }}</td><td class="text-end">{{ m.minimum_stock }}</td><td class="text-end">{{ m.shortfall }} {{ m.unit }}</td></tr>
+        {% empty %}
+        <tr><td colspan="4" class="text-center text-success">All materials are above their minimum.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+
+</div>
+
+{% endblock %}

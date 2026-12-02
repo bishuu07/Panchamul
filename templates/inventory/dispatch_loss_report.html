@@ -1,0 +1,83 @@
+{% extends 'dashboard/base.html' %}
+{% load humanize %}
+
+{% block content %}
+
+<div class="card-box">
+
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <div>
+            <h3 class="mb-0">Dispatch Loss &amp; Returns</h3>
+            <small class="text-muted">Wasted, leakage and returned goods reported by dealers when approving dispatches</small>
+        </div>
+        <button onclick="window.print()" class="btn btn-outline-secondary btn-sm"><i class="bi bi-printer"></i> Print</button>
+    </div>
+
+    <form method="get" class="row g-2 align-items-end mb-2">
+        {% for key, value in request.GET.items %}
+            {% if key != 'dealer' %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}
+        {% endfor %}
+        <div class="col-auto">
+            <label class="form-label small text-muted mb-0">Dealer</label>
+            <select name="dealer" class="form-select form-select-sm" onchange="this.form.submit()">
+                <option value="">All dealers</option>
+                {% for d in dealers %}
+                <option value="{{ d.pk }}" {% if selected_dealer == d.pk|stringformat:"s" %}selected{% endif %}>{{ d.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+    </form>
+
+    {% include 'partials/period_filter.html' with export=True %}
+
+    <div class="row g-3 mb-3">
+        <div class="col-6 col-md-3"><div class="border rounded p-2">
+            <small class="text-muted d-block">Wasted (units)</small><strong>{{ totals.wasted|floatformat:2 }}</strong></div></div>
+        <div class="col-6 col-md-3"><div class="border rounded p-2">
+            <small class="text-muted d-block">Leakage (units)</small><strong>{{ totals.leakage|floatformat:2 }}</strong></div></div>
+        <div class="col-6 col-md-3"><div class="border rounded p-2 border-danger">
+            <small class="text-muted d-block">Company loss</small><strong class="text-danger">Rs. {{ totals.loss_value|floatformat:2|intcomma }}</strong></div></div>
+        <div class="col-6 col-md-3"><div class="border rounded p-2">
+            <small class="text-muted d-block">Returned to stock</small><strong>{{ totals.returned|floatformat:2 }} units · Rs. {{ totals.returned_value|floatformat:2|intcomma }}</strong></div></div>
+    </div>
+
+    <div class="table-responsive">
+    <table class="table table-bordered table-hover align-middle">
+        <thead class="table-light">
+        <tr>
+            <th>Date</th>
+            <th>Dispatch</th>
+            <th>Dealer</th>
+            <th>Product</th>
+            <th class="text-end">Dispatched</th>
+            <th class="text-end">Wasted</th>
+            <th class="text-end">Leakage</th>
+            <th class="text-end">Returned</th>
+            <th class="text-end">Loss value</th>
+            <th>Dealer remarks</th>
+        </tr>
+        </thead>
+        <tbody>
+        {% for r in rows %}
+        <tr>
+            <td>{{ r.dispatch.dispatch_date }}</td>
+            <td><a href="{% url 'dispatch_detail' r.dispatch_id %}">{{ r.dispatch.dispatch_no }}</a></td>
+            <td>{{ r.dispatch.dealer.name }}</td>
+            <td>{{ r.product.name }}</td>
+            <td class="text-end">{{ r.dispatched_qty }}</td>
+            <td class="text-end">{{ r.damaged_qty }}</td>
+            <td class="text-end">{{ r.leakage_qty }}</td>
+            <td class="text-end">{{ r.returned_qty }}</td>
+            <td class="text-end text-danger">{{ r.loss_value|floatformat:2|intcomma }}</td>
+            <td class="small">{{ r.dispatch.receipt_remarks|default:"" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="10" class="text-center text-muted">No wasted, leakage or returned goods in this period.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+
+</div>
+
+{% endblock %}

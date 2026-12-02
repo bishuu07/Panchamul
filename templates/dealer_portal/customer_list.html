@@ -410,6 +410,10 @@
 
                         <th>Email</th>
 
+                        <th>Status</th>
+
+                        <th></th>
+
                     </tr>
 
                 </thead>
@@ -447,13 +451,31 @@
 
                         </td>
 
+                        <td>
+                            {% if c.is_active %}<span class="badge bg-success">Active</span>
+                            {% else %}<span class="badge bg-secondary">Inactive</span>{% endif %}
+                        </td>
+
+                        <td class="text-nowrap">
+                            {% if dealer_perms.CUSTOMER.can_edit %}
+                            <a href="{% url 'dealer_customer_edit' c.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
+                            {% endif %}
+                            {% if dealer_perms.CUSTOMER.can_delete %}
+                            <form method="post" action="{% url 'dealer_customer_delete' c.pk %}" class="d-inline"
+                                  onsubmit="return confirm('Delete {{ c.name|escapejs }}? If they have sales or payments they are only marked inactive.')">
+                                {% csrf_token %}
+                                <button class="btn btn-sm btn-outline-danger">Delete</button>
+                            </form>
+                            {% endif %}
+                        </td>
+
                     </tr>
 
                     {% empty %}
 
                     <tr>
 
-                        <td colspan="4">
+                        <td colspan="6">
 
                             <div class="empty-state">
 

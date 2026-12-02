@@ -1,54 +1,49 @@
 {% extends 'dashboard/base.html' %}
+{% load humanize %}
 
 {% block content %}
 
 <div class="card-box">
 
-    <h3>Dispatch List</h3>
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <h3 class="mb-0">Dispatches</h3>
+        {% if request.user.role == 'SUPER_ADMIN' or user_permissions.DISPATCH.can_add %}
+        <a href="{% url 'dispatch_create' %}" class="btn btn-success">New Dispatch</a>
+        {% endif %}
+    </div>
 
-    <a href="{% url 'dispatch_create' %}"
-       class="btn btn-success mb-3">
+    {% include 'partials/period_filter.html' %}
 
-        New Dispatch
-
-    </a>
-
-    <table class="table table-bordered">
-
-        <thead>
-
+    <div class="table-responsive">
+    <table class="table table-bordered table-hover align-middle">
+        <thead class="table-light">
             <tr>
-
                 <th>Dispatch No</th>
                 <th>Date</th>
                 <th>Dealer</th>
+                <th class="text-end">Amount (Rs.)</th>
                 <th>Status</th>
-
+                <th></th>
             </tr>
-
         </thead>
-
         <tbody>
-
             {% for d in dispatches %}
-
             <tr>
-
                 <td>{{ d.dispatch_no }}</td>
-
                 <td>{{ d.dispatch_date }}</td>
-
                 <td>{{ d.dealer.name }}</td>
-
-                <td>{{ d.status }}</td>
-
+                <td class="text-end">{{ d.total_amount|floatformat:2|intcomma }}</td>
+                <td>
+                    <span class="badge {% if d.status == 'APPROVED' %}bg-success{% elif d.status == 'PARTIAL' %}bg-info{% else %}bg-warning text-dark{% endif %}">{{ d.get_status_display }}</span>
+                </td>
+                <td><a href="{% url 'dispatch_detail' d.pk %}" class="btn btn-sm btn-outline-primary">View</a></td>
             </tr>
-
+            {% empty %}
+            <tr><td colspan="6" class="text-center text-muted">No dispatches in this period.</td></tr>
             {% endfor %}
-
         </tbody>
-
     </table>
+    </div>
 
 </div>
 

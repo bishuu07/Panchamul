@@ -1,0 +1,90 @@
+{% load humanize %}
+{% comment %}
+Dealer ledger table, shared by the company page and the dealer portal so
+both show exactly the same statement.
+Context: opening, rows, totals, period.
+{% endcomment %}
+
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3">
+        <div class="border rounded p-2">
+            <small class="text-muted d-block">Opening ({{ period.0 }})</small>
+            <strong>Rs. {{ opening|floatformat:2|intcomma }}</strong>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="border rounded p-2">
+            <small class="text-muted d-block">Dispatched (Dr)</small>
+            <strong>Rs. {{ totals.debit|floatformat:2|intcomma }}</strong>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="border rounded p-2">
+            <small class="text-muted d-block">Paid + returned (Cr)</small>
+            <strong>Rs. {{ totals.credit|floatformat:2|intcomma }}</strong>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="border rounded p-2 {% if totals.closing > 0 %}border-danger{% else %}border-success{% endif %}">
+            <small class="text-muted d-block">
+                {% if totals.closing < 0 %}Advance with company{% else %}Outstanding{% endif %} ({{ period.1 }})
+            </small>
+            <strong class="{% if totals.closing > 0 %}text-danger{% else %}text-success{% endif %}">
+                Rs. {{ totals.closing|floatformat:2|intcomma }}
+            </strong>
+        </div>
+    </div>
+</div>
+
+<div class="table-responsive">
+<table class="table table-bordered table-hover align-middle">
+    <thead class="table-light">
+    <tr>
+        <th>Date</th>
+        <th>Type</th>
+        <th>Reference</th>
+        <th>Description</th>
+        <th class="text-end">Debit</th>
+        <th class="text-end">Credit</th>
+        <th class="text-end">Balance</th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr class="table-secondary">
+        <td>{{ period.0 }}</td>
+        <td colspan="5"><em>Opening balance</em></td>
+        <td class="text-end fw-bold">{{ opening|floatformat:2|intcomma }}</td>
+    </tr>
+    {% for r in rows %}
+    <tr>
+        <td>{{ r.date }}</td>
+        <td>
+            {% if r.type == 'DISPATCH' %}<span class="badge bg-warning text-dark">Dispatch</span>
+            {% elif r.type == 'RETURN' %}<span class="badge bg-info text-dark">Return</span>
+            {% else %}<span class="badge bg-success">Payment</span>{% endif %}
+        </td>
+        <td>{{ r.reference|default:"-" }}</td>
+        <td>{{ r.description }}</td>
+        <td class="text-end">{% if r.debit %}{{ r.debit|floatformat:2|intcomma }}{% endif %}</td>
+        <td class="text-end">{% if r.credit %}{{ r.credit|floatformat:2|intcomma }}{% endif %}</td>
+        <td class="text-end">{{ r.balance|floatformat:2|intcomma }}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="7" class="text-center text-muted">No dispatches, returns or payments in this period.</td></tr>
+    {% endfor %}
+    </tbody>
+    <tfoot>
+    <tr class="fw-bold">
+        <td colspan="4" class="text-end">Total / Closing</td>
+        <td class="text-end">{{ totals.debit|floatformat:2|intcomma }}</td>
+        <td class="text-end">{{ totals.credit|floatformat:2|intcomma }}</td>
+        <td class="text-end">{{ totals.closing|floatformat:2|intcomma }}</td>
+    </tr>
+    </tfoot>
+</table>
+</div>
+
+<p class="small text-muted mb-0">
+    Debit = goods dispatched to the dealer. Credit = confirmed payments and goods returned to the company.
+    A positive balance is what the dealer owes the company; a negative balance is an advance.
+</p>

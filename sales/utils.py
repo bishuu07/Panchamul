@@ -46,3 +46,20 @@ def add_customer_ledger(
     )
 
     return entry.balance
+
+
+def rebuild_customer_balances(customer):
+    """Recompute the running balance on every ledger row of a customer
+    (oldest first) after a row was changed or removed."""
+
+    balance = Decimal("0")
+
+    for row in CustomerLedger.objects.filter(customer=customer).order_by("id"):
+
+        balance = balance + row.debit - row.credit
+
+        if row.balance != balance:
+            row.balance = balance
+            row.save(update_fields=["balance"])
+
+    return balance

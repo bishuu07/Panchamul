@@ -1,0 +1,89 @@
+{% extends 'dashboard/base.html' %}
+
+{% block content %}
+
+<div class="card-box">
+
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <div>
+            <h3 class="mb-0">Company Sponsor</h3>
+            <small class="text-muted">Free goods given by the company. Each entry takes the quantity out of finished stock.</small>
+        </div>
+        {% if is_admin or user_permissions.SALES.can_add %}
+        <a href="{% url 'company_sponsor_create' %}" class="btn btn-success">Give Sponsor</a>
+        {% endif %}
+    </div>
+
+    <form method="get" class="row g-2 align-items-end mb-2">
+        {% for key, value in request.GET.items %}
+            {% if key != 'search' %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}
+        {% endfor %}
+        <div class="col-auto">
+            <input type="text" name="search" value="{{ search }}" class="form-control form-control-sm"
+                   placeholder="Product, customer, recipient...">
+        </div>
+        <div class="col-auto"><button class="btn btn-sm btn-outline-primary">Search</button></div>
+    </form>
+
+    {% include 'partials/period_filter.html' with export=True %}
+
+    {% if totals %}
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        {% for name, unit, qty in totals %}
+        <div class="border rounded px-3 py-2">
+            <small class="text-muted d-block">{{ name }}</small>
+            <strong>{{ qty|floatformat:2 }} {{ unit }}</strong>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="table-responsive">
+    <table class="table table-bordered table-hover align-middle">
+        <thead class="table-light">
+        <tr>
+            <th>Date</th>
+            <th>Product</th>
+            <th class="text-end">Quantity</th>
+            <th>Given to</th>
+            <th>Purpose</th>
+            <th>Entered by</th>
+            <th></th>
+        </tr>
+        </thead>
+        <tbody>
+        {% for s in sponsors %}
+        <tr>
+            <td>{{ s.sponsor_date }}</td>
+            <td>{{ s.product.name }}</td>
+            <td class="text-end">{{ s.quantity|floatformat:2 }} {{ s.product.unit }}</td>
+            <td>
+                {{ s.recipient_name }}
+                {% if s.customer %}<span class="badge bg-info text-dark ms-1">Customer</span>{% endif %}
+                {% if s.customer and s.recipient %}<div class="small text-muted">{{ s.recipient }}</div>{% endif %}
+            </td>
+            <td>{{ s.purpose|default:"-" }}</td>
+            <td>{{ s.created_by|default:"-" }}</td>
+            <td class="text-nowrap">
+                {% if is_admin or user_permissions.SALES.can_edit %}
+                <a href="{% url 'company_sponsor_edit' s.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
+                {% endif %}
+                {% if is_admin or user_permissions.SALES.can_delete %}
+                <form method="post" action="{% url 'company_sponsor_delete' s.pk %}" class="d-inline"
+                      onsubmit="return confirm('Delete this sponsor? The goods go back into stock.')">
+                    {% csrf_token %}
+                    <button class="btn btn-sm btn-outline-danger">Delete</button>
+                </form>
+                {% endif %}
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center text-muted">No sponsor given in this period.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+
+</div>
+
+{% endblock %}

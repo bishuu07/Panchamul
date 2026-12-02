@@ -6,6 +6,10 @@
 
     <h3>Dealer Payment Entry</h3>
 
+    <p class="text-muted small">Payments you enter here count in the dealer ledger straight away.</p>
+
+    {% include 'partials/form_errors.html' %}
+
     <form method="POST">
 
         {% csrf_token %}

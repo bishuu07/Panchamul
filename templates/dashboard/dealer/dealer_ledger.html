@@ -1,64 +1,40 @@
 {% extends 'dashboard/base.html' %}
+{% load humanize %}
 
 {% block content %}
 
 <div class="card-box">
 
-    <h3>
-        Dealer Ledger
-        - {{ dealer.name }}
-    </h3>
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+            <h3 class="mb-0">Dealer Ledger: {{ dealer.name }}</h3>
+            <small class="text-muted">{{ dealer.phone }}{% if dealer.address %} · {{ dealer.address }}{% endif %}</small>
+        </div>
+        <div>
+            {% if request.user.role == 'SUPER_ADMIN' or user_permissions.PAYMENT.can_add %}
+            <a href="{% url 'dealer_payment_create' %}?dealer={{ dealer.pk }}" class="btn btn-success btn-sm">
+                <i class="bi bi-cash"></i> Record Payment
+            </a>
+            {% endif %}
+            <button onclick="window.print()" class="btn btn-outline-secondary btn-sm"><i class="bi bi-printer"></i> Print</button>
+            <a href="{% url 'company_dealer_outstanding_report' %}" class="btn btn-secondary btn-sm">Back</a>
+        </div>
+    </div>
 
-    <table class="table table-bordered">
+    <hr>
 
-        <thead>
-            <tr>
-                <th>Date</th>
-                <th>Type</th>
-                <th>Reference</th>
-                <th>Debit</th>
-                <th>Credit</th>
-                <th>Balance</th>
-            </tr>
-        </thead>
+    {% include 'partials/period_filter.html' with export=True %}
 
-        <tbody>
+    {% include 'dealers/_ledger_body.html' %}
 
-            {% for row in ledgers %}
-
-            <tr>
-
-                <td>
-                    {{ row.created_at|date:"d M Y" }}
-                </td>
-
-                <td>
-                    {{ row.entry_type }}
-                </td>
-
-                <td>
-                    {{ row.reference }}
-                </td>
-
-                <td>
-                    {{ row.debit }}
-                </td>
-
-                <td>
-                    {{ row.credit }}
-                </td>
-
-                <td>
-                    {{ row.balance }}
-                </td>
-
-            </tr>
-
-            {% endfor %}
-
-        </tbody>
-
-    </table>
+    {% if pending %}
+    <div class="alert alert-warning mt-3 d-print-none">
+        <strong>{{ pending|length }} payment{{ pending|pluralize }} entered by the dealer waiting for confirmation</strong>
+        (not included above):
+        {% for p in pending %}Rs. {{ p.amount|floatformat:2|intcomma }} on {{ p.payment_date }}{% if not forloop.last %}, {% endif %}{% endfor %}.
+        <a href="{% url 'dealer_payment_list' %}">Review now</a>
+    </div>
+    {% endif %}
 
 </div>
 

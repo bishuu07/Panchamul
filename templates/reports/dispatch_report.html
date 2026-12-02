@@ -1,0 +1,68 @@
+{% extends 'dashboard/base.html' %}
+{% load humanize %}
+
+{% block content %}
+
+<div class="card-box">
+
+    <h3>Dispatch Report</h3>
+    <p class="text-muted small mb-2">
+        {{ date_from }} to {{ date_to }}
+        {% if pending %}&middot; <span class="text-warning fw-bold">{{ pending }} dispatch(es) still waiting for dealer approval</span>{% endif %}
+    </p>
+
+    <form method="get" class="row g-2 mb-2">
+        {% if request.GET.from %}<input type="hidden" name="from" value="{{ request.GET.from }}">{% endif %}
+        {% if request.GET.to %}<input type="hidden" name="to" value="{{ request.GET.to }}">{% endif %}
+        <div class="col-md-4">
+            <select name="dealer" class="form-select form-select-sm" onchange="this.form.submit()">
+                <option value="">All dealers</option>
+                {% for d in dealers %}<option value="{{ d.pk }}" {% if dealer_id == d.pk|stringformat:'s' %}selected{% endif %}>{{ d.name }}</option>{% endfor %}
+            </select>
+        </div>
+    </form>
+
+    {% include 'partials/period_filter.html' with export=True %}
+
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <h5>By dealer</h5>
+            <table class="table table-sm table-bordered table-hover">
+                <thead class="table-light">
+                <tr><th>Dealer</th><th class="text-end">Dispatches</th><th class="text-end">Qty sent</th><th class="text-end">Received</th><th class="text-end">Damaged</th><th class="text-end">Amount (Rs.)</th></tr>
+                </thead>
+                <tbody>
+                {% for r in by_dealer %}
+                <tr>
+                    <td>{{ r.dispatch__dealer__name }}</td>
+                    <td class="text-end">{{ r.dispatches }}</td>
+                    <td class="text-end">{{ r.qty }}</td>
+                    <td class="text-end">{{ r.received }}</td>
+                    <td class="text-end text-danger">{{ r.damaged }}</td>
+                    <td class="text-end">{{ r.amount|floatformat:2|intcomma }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" class="text-center text-muted">No dispatches in this period.</td></tr>
+                {% endfor %}
+                </tbody>
+                <tfoot><tr class="fw-bold"><td colspan="5">Total</td><td class="text-end">{{ total_amount|floatformat:2|intcomma }}</td></tr></tfoot>
+            </table>
+        </div>
+        <div class="col-lg-5">
+            <h5>By product</h5>
+            <table class="table table-sm table-bordered table-hover">
+                <thead class="table-light"><tr><th>Product</th><th class="text-end">Qty</th><th class="text-end">Amount</th></tr></thead>
+                <tbody>
+                {% for r in by_product %}
+                <tr><td>{{ r.product__name }}</td><td class="text-end">{{ r.qty }} {{ r.product__unit }}</td><td class="text-end">{{ r.amount|floatformat:2|intcomma }}</td></tr>
+                {% empty %}
+                <tr><td colspan="3" class="text-center text-muted">-</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+{% endblock %}

@@ -1,0 +1,44 @@
+{% extends 'dashboard/base.html' %}
+
+{% block content %}
+
+<div class="card-box" style="max-width: 720px;">
+
+    <h3>Edit Adjustment #{{ adjustment.pk }}</h3>
+
+    <div class="border rounded p-2 mb-3 small">
+        <div><strong>Item:</strong> {{ adjustment.item.name }} ({{ adjustment.get_item_type_display }})</div>
+        <div><strong>System quantity when counted:</strong> {{ adjustment.system_qty }}</div>
+        <div><strong>Current difference:</strong> {{ adjustment.difference }}</div>
+    </div>
+
+    <p class="text-muted small">
+        Saving reverses the old difference in the stock ledger and posts the new one
+        (counted − system quantity). To adjust a different item, delete this adjustment and add a new one.
+    </p>
+
+    {% include 'partials/form_errors.html' %}
+
+    <form method="post">
+        {% csrf_token %}
+        <div class="row g-3">
+            <div class="col-md-6"><label class="form-label">Date</label>{{ form.adjustment_date }}</div>
+            <div class="col-md-6"><label class="form-label">{{ form.counted_qty.label }}</label>{{ form.counted_qty }}</div>
+            <div class="col-md-6"><label class="form-label">Reason</label>{{ form.reason }}</div>
+            <div class="col-12"><label class="form-label">Remarks</label>{{ form.remarks }}</div>
+        </div>
+        <div class="mt-4">
+            <button class="btn btn-primary">Save</button>
+            <a href="{% url 'adjustment_list' %}" class="btn btn-outline-secondary">Cancel</a>
+        </div>
+    </form>
+
+</div>
+
+<script>
+document.querySelectorAll('form input:not([type=hidden]), form select, form textarea').forEach(function (el) {
+    el.classList.add(el.tagName === 'SELECT' ? 'form-select' : 'form-control');
+});
+</script>
+
+{% endblock %}

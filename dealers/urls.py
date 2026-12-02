@@ -48,17 +48,15 @@ path(
     views.dealer_payment_create,
     name='dealer_payment_create'
 ),
-path(
-    'outstanding/',
-    views.dealer_outstanding_report,
-    name='dealer_outstanding_report'
-),
 
 path(
     'outstanding-report/',
     dealer_outstanding_report,
-    name='dealer_outstanding_report'
+    name='company_dealer_outstanding_report'
 ),
 path('dealer-returns/create/', dealer_return_create, name='dealer_return_create'),
+path('payments/<int:pk>/confirm/', views.dealer_payment_confirm, name='dealer_payment_confirm'),
+path('payments/<int:pk>/reject/', views.dealer_payment_reject, name='dealer_payment_reject'),
+path('payments/<int:pk>/delete/', views.dealer_payment_delete, name='dealer_payment_delete'),
 
 ]

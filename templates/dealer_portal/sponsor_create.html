@@ -240,7 +240,7 @@
         <div class="sponsor-header">
 
             <h3>
-                Give Sponsor
+                {{ title|default:"Give Sponsor" }}
             </h3>
 
             <p>
@@ -261,6 +261,15 @@
 
             </div>
 
+        {% endif %}
+
+        {% if form.errors %}
+            <div class="error-box">
+                {% for e in form.non_field_errors %}<div>{{ e }}</div>{% endfor %}
+                {% for field in form %}{% for e in field.errors %}
+                    <div><strong>{{ field.label }}:</strong> {{ e }}</div>
+                {% endfor %}{% endfor %}
+            </div>
         {% endif %}
 
 
@@ -342,6 +351,8 @@
             <!-- ACTION -->
 
             <div class="form-actions">
+
+                <a href="{% url 'sponsor_list' %}" class="btn btn-outline-secondary">Cancel</a>
 
                 <button
                     type="submit"

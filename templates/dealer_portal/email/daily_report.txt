@@ -1,0 +1,27 @@
+{% load humanize %}{% autoescape off %}{{ r.dealer.name }} - daily sales report for {{ r.day|date:"l, d M Y" }}
+
+TOTAL SALES: Rs. {{ r.summary.total_sales|floatformat:2|intcomma }}
+  Counter sales:      Rs. {{ r.summary.counter_sales|floatformat:2|intcomma }}
+  Vehicle sales:      Rs. {{ r.summary.vehicle_sales|floatformat:2|intcomma }}
+  Cash sales:         Rs. {{ r.summary.cash_sales|floatformat:2|intcomma }}
+  Fonepay:            Rs. {{ r.summary.fonepay|floatformat:2|intcomma }}
+  Credit sales:       Rs. {{ r.summary.credit_sales|floatformat:2|intcomma }}
+  Old dues collected: Rs. {{ r.summary.dues_collected|floatformat:2|intcomma }}
+  Vehicle expenses:   Rs. {{ r.summary.expenses|floatformat:2|intcomma }}
+  Cash in hand:       Rs. {{ r.summary.cash_in_hand|floatformat:2|intcomma }}
+
+OUTSTANDING (as of {{ r.generated_at|date:"d M Y, H:i" }})
+  Customers owe you:   Rs. {{ r.customers_owe|floatformat:2|intcomma }}
+  You owe the company: Rs. {{ r.owe_company|floatformat:2|intcomma }}
+
+VEHICLE SALES
+{% for v in r.vehicles %}
+{{ v.vehicle.vehicle_no }} - {{ v.trips }} trip{{ v.trips|pluralize }}{% if v.drivers %} - {{ v.drivers|join:", " }}{% endif %}
+{% for i in v.items %}  {{ i.product.name }}: loaded {{ i.loaded|floatformat:"-2" }}, sold {{ i.sold|floatformat:"-2" }}, bonus {{ i.bonus|floatformat:"-2" }}, back {{ i.returned|floatformat:"-2" }}, loss {{ i.breakage|add:i.leakage|floatformat:"-2" }}, sponsor {{ i.sponsor|floatformat:"-2" }}, amount Rs. {{ i.amount|floatformat:2|intcomma }}
+{% endfor %}  Cash {{ v.cash|floatformat:2|intcomma }} | Fonepay {{ v.fonepay|floatformat:2|intcomma }} | Credit {{ v.credit|floatformat:2|intcomma }} | Expenses {{ v.expenses|floatformat:2|intcomma }} | Net cash {{ v.net_cash|floatformat:2|intcomma }}
+{% empty %}No vehicle dispatches this day.
+{% endfor %}
+COUNTER SALES ({{ r.counter.invoices }} invoice{{ r.counter.invoices|pluralize }}, paid Rs. {{ r.counter.paid|floatformat:2|intcomma }}, credit Rs. {{ r.counter.credit|floatformat:2|intcomma }})
+{% for i in r.counter.items %}  {{ i.product.name }}: qty {{ i.quantity|floatformat:"-2" }}, bonus {{ i.bonus|floatformat:"-2" }}, Rs. {{ i.amount|floatformat:2|intcomma }}
+{% empty %}  No counter sales this day.
+{% endfor %}{% endautoescape %}

@@ -163,6 +163,12 @@ class DealerCustomerLedger(models.Model):
         default=0
     )
 
+    # Where the entry came from, e.g. "Cash paid on Trip 2 (VD-5)".
+    reference = models.CharField(
+        max_length=150,
+        blank=True
+    )
+
     created_at = models.DateTimeField(
         auto_now_add=True
     )
@@ -495,6 +501,8 @@ class VehicleDispatchSale(models.Model):
 
 
 class CompanyPayment(models.Model):
+    """DEPRECATED - dealers now record payments as pending
+    dealers.DealerPayment rows. Old rows were copied there by migration."""
 
     PAYMENT_METHOD_CHOICES = (
         ('CASH', 'Cash'),
@@ -612,6 +620,7 @@ class DealerSponsor(models.Model):
 
 
 class DealerCompanyLedger(models.Model):
+    """DEPRECATED - no longer written or read. See dealers/ledger.py."""
 
     TRANSACTION_CHOICES = (
         ('DISPATCH', 'Company Dispatch'),
@@ -665,3 +674,49 @@ class DealerCompanyLedger(models.Model):
     created_at = models.DateTimeField(
         auto_now_add=True
     )
+
+
+class DailyReportLog(models.Model):
+    """Each time a dealer's daily report was emailed (or failed)."""
+
+    STATUS_CHOICES = (
+        ('SENT', 'Sent'),
+        ('FAILED', 'Failed'),
+        ('NO_RECIPIENTS', 'No report emails set'),
+    )
+
+    TRIGGER_CHOICES = (
+        ('AUTO', 'Last vehicle dispatch closed'),
+        ('MANUAL', 'Sent by hand'),
+    )
+
+    dealer = models.ForeignKey(
+        Dealer,
+        on_delete=models.CASCADE,
+        related_name='daily_reports'
+    )
+
+    report_date = models.DateField()
+
+    trigger = models.CharField(max_length=10, choices=TRIGGER_CHOICES)
+
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES)
+
+    recipients = models.TextField(blank=True)
+
+    error = models.TextField(blank=True)
+
+    sent_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'{self.dealer} {self.report_date} {self.status}'

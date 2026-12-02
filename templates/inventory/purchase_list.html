@@ -1,57 +1,64 @@
 {% extends 'dashboard/base.html' %}
+{% load humanize %}
 
 {% block content %}
 
 <div class="card-box">
 
-    <div class="d-flex justify-content-between">
-
-        <h3>Purchase List</h3>
-
-        <a href="{% url 'purchase_create' %}"
-           class="btn btn-success">
-
-            New Purchase
-
-        </a>
-
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <h3 class="mb-0">Purchases</h3>
+        {% if request.user.role == 'SUPER_ADMIN' or user_permissions.PURCHASE.can_add %}
+        <a href="{% url 'purchase_create' %}" class="btn btn-success">New Purchase</a>
+        {% endif %}
     </div>
 
-    <hr>
+    {% include 'partials/period_filter.html' %}
 
-    <table class="table table-bordered">
-
-        <thead>
-
+    <div class="table-responsive">
+    <table class="table table-bordered table-hover align-middle">
+        <thead class="table-light">
         <tr>
-
+            <th>Date</th>
             <th>Invoice</th>
             <th>Supplier</th>
-            <th>Date</th>
-
+            <th class="text-end">Items</th>
+            <th class="text-end">Amount (Rs.)</th>
+            <th class="text-end">Paid</th>
+            <th class="text-end">Due</th>
+            <th>Entered by</th>
+            <th></th>
         </tr>
-
         </thead>
-
         <tbody>
-
         {% for p in purchases %}
-
         <tr>
-
-            <td>{{ p.invoice_number }}</td>
-
-            <td>{{ p.supplier }}</td>
-
             <td>{{ p.purchase_date }}</td>
-
+            <td>{{ p.invoice_number }}</td>
+            <td><a href="{% url 'supplier_ledger' p.supplier_id %}">{{ p.supplier }}</a></td>
+            <td class="text-end">{{ p.item_count }}</td>
+            <td class="text-end">{{ p.total|default:0|floatformat:2|intcomma }}</td>
+            <td class="text-end">{{ p.paid|floatformat:2|intcomma }}</td>
+            <td class="text-end {% if p.due > 0 %}text-danger fw-bold{% endif %}">{{ p.due|floatformat:2|intcomma }}</td>
+            <td>{{ p.created_by|default:"-" }}</td>
+            <td><a href="{% url 'purchase_detail' p.pk %}" class="btn btn-sm btn-outline-primary">View</a></td>
         </tr>
-
+        {% empty %}
+        <tr><td colspan="9" class="text-center text-muted">No purchases in this period.</td></tr>
         {% endfor %}
-
         </tbody>
-
+        {% if purchases %}
+        <tfoot>
+        <tr class="fw-bold">
+            <td colspan="4" class="text-end">Total</td>
+            <td class="text-end">{{ grand_total|floatformat:2|intcomma }}</td>
+            <td class="text-end">{{ grand_paid|floatformat:2|intcomma }}</td>
+            <td class="text-end">{{ grand_due|floatformat:2|intcomma }}</td>
+            <td colspan="2"></td>
+        </tr>
+        </tfoot>
+        {% endif %}
     </table>
+    </div>
 
 </div>
 

@@ -100,60 +100,47 @@
 
     <hr>
 
-    <table class="table table-bordered">
-
+    <div class="table-responsive">
+    <table class="table table-bordered align-middle">
         <thead>
-
             <tr>
-
                 <th>Username</th>
-
                 <th>Name</th>
-
                 <th>Email</th>
-
                 <th>Phone</th>
-
                 <th>Dealer</th>
-
+                <th>Login</th>
+                <th></th>
             </tr>
-
         </thead>
-
         <tbody>
-
             {% for admin in dealer_admins %}
-
             <tr>
-
                 <td>{{ admin.username }}</td>
-
-                <td>
-
-                    {{ admin.first_name }}
-                    {{ admin.last_name }}
-
+                <td>{{ admin.first_name }} {{ admin.last_name }}</td>
+                <td>{{ admin.email|default:"-" }}</td>
+                <td>{{ admin.phone|default:"-" }}</td>
+                <td>{% if admin.dealer %}{{ admin.dealer.name }}{% else %}<span class="text-danger">No dealer</span>{% endif %}</td>
+                <td>{% if admin.is_active %}<span class="badge bg-success">Active</span>{% else %}<span class="badge bg-secondary">Disabled</span>{% endif %}</td>
+                <td class="text-nowrap">
+                    <a href="{% url 'dealer_admin_edit' admin.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
+                    <form method="post" action="{% url 'dealer_admin_toggle' admin.pk %}" class="d-inline">
+                        {% csrf_token %}
+                        <button class="btn btn-sm btn-outline-warning">{% if admin.is_active %}Disable{% else %}Enable{% endif %}</button>
+                    </form>
+                    <form method="post" action="{% url 'dealer_admin_delete' admin.pk %}" class="d-inline"
+                          onsubmit="return confirm('Delete login {{ admin.username }}? The dealer and all its records stay; you can create a new admin for it.')">
+                        {% csrf_token %}
+                        <button class="btn btn-sm btn-outline-danger">Delete</button>
+                    </form>
                 </td>
-
-                <td>{{ admin.email }}</td>
-
-                <td>{{ admin.phone }}</td>
-
-                <td>
-
-                    {% if admin.dealerprofile %}
-                        {{ admin.dealerprofile.dealer.name }}
-                    {% endif %}
-
-                </td>
-
             </tr>
-
+            {% empty %}
+            <tr><td colspan="7" class="text-center text-muted">No dealer admins yet.</td></tr>
             {% endfor %}
-
         </tbody>
-
     </table>
+    </div>
 
 </div>
 

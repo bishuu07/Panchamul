@@ -1,12 +1,16 @@
 from django import forms
 
+from fiscal.forms import LockedPeriodMixin
+
 from .models import (
     CompanyExpense,
     DealerExpense,
 )
 
 
-class CompanyExpenseForm(forms.ModelForm):
+class CompanyExpenseForm(LockedPeriodMixin, forms.ModelForm):
+
+    locked_date_field = "expense_date"
 
     class Meta:
         model = CompanyExpense

@@ -1,0 +1,1 @@
+<span class="badge {% if status == 'NEW' %}bg-danger{% elif status == 'QUOTED' %}bg-warning text-dark{% elif status == 'APPROVED' %}bg-primary{% elif status == 'IN_PRODUCTION' %}bg-info text-dark{% elif status == 'DELIVERED' %}bg-success{% else %}bg-secondary{% endif %}">{{ label }}</span>

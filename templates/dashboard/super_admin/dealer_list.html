@@ -179,24 +179,32 @@
             >
                 Edit
             </a>
-             <a
-            href="{% url 'dealer_delete' dealer.id %}"
-            class="btn btn-danger btn-sm"
-            onclick="return confirm('Deactivate this dealer?')"
-        >
-            Delete
-        </a>
-
-            <a
-                href="{% url 'dealer_toggle_status' dealer.id %}"
-                class="btn btn-danger btn-sm"
+            <form
+                method="post"
+                action="{% url 'dealer_delete' dealer.id %}"
+                style="display:inline"
+                onsubmit="return confirm('Deactivate this dealer?')"
             >
-                {% if dealer.is_active %}
-                    Deactivate
-                {% else %}
-                    Activate
-                {% endif %}
-            </a>
+                {% csrf_token %}
+                <button type="submit" class="btn btn-danger btn-sm">
+                    Delete
+                </button>
+            </form>
+
+            <form
+                method="post"
+                action="{% url 'dealer_toggle_status' dealer.id %}"
+                style="display:inline"
+            >
+                {% csrf_token %}
+                <button type="submit" class="btn btn-danger btn-sm">
+                    {% if dealer.is_active %}
+                        Deactivate
+                    {% else %}
+                        Activate
+                    {% endif %}
+                </button>
+            </form>
 
         </td>
 

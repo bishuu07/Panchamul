@@ -1,0 +1,432 @@
+{% comment %}
+  "Our Branding Partners" – a 3D ring of branded bottles.
+  Spins on its own; drag / swipe sideways or scroll the mouse wheel over it to turn it yourself.
+  Needs `partners` in the context. Renders nothing when there are none.
+{% endcomment %}
+{% if partners %}
+<style>
+.partners{padding:70px 0 90px;text-align:center;overflow:hidden}
+.partners .lead-text{max-width:560px;margin:1rem auto 0}
+.pring{position:relative;height:clamp(320px,42vw,440px);margin-top:1.5rem;perspective:1100px;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none;outline:none}
+.pring.dragging{cursor:grabbing}
+.pring:focus-visible{box-shadow:0 0 0 3px var(--p-300);border-radius:20px}
+.pring-floor{position:absolute;left:50%;bottom:6%;width:min(78%,620px);height:60px;transform:translateX(-50%);background:radial-gradient(ellipse at center,rgba(8,47,77,.22) 0%,transparent 70%);pointer-events:none}
+.pring-track{position:absolute;left:50%;top:44%;width:0;height:0;transform-style:preserve-3d}
+.pring-item{position:absolute;left:calc(var(--w) / -2);top:calc(var(--h) / -2);width:var(--w);height:var(--h);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:.5rem;text-decoration:none;color:var(--p-600);transition:opacity .2s,filter .2s;-webkit-user-drag:none}
+.pring-item img{flex:1;min-height:0;max-width:100%;object-fit:contain;pointer-events:none;filter:drop-shadow(0 14px 18px rgba(8,47,77,.28))}
+.pring-item span{font-family:'Cormorant Garamond',serif;font-weight:700;font-size:1.05rem;line-height:1.15;background:rgba(255,255,255,.85);padding:.2rem .7rem;border-radius:999px;box-shadow:0 4px 12px rgba(8,47,77,.12);white-space:nowrap;max-width:180%;overflow:hidden;text-overflow:ellipsis}
+.pring-hint{font-size:.75rem;color:var(--p-400);margin-top:.5rem}
+.pring-hint i{margin:0 .25rem}
+@media (max-width:575.98px){.pring-item span{font-size:.9rem}}
+
+/* ---------- total + search ---------- */
+.pfind{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.8rem 1.2rem;margin-top:1.6rem}
+.ptotal{display:inline-flex;align-items:baseline;gap:.45rem;background:#fff;border-radius:999px;padding:.45rem 1.1rem;box-shadow:0 8px 22px rgba(8,47,77,.1);color:var(--p-500);font-size:.85rem;font-weight:600}
+.ptotal b{font-size:1.5rem;line-height:1;color:var(--p-600);font-variant-numeric:tabular-nums}
+.psearch{position:relative;width:min(100%,340px);text-align:left}
+.psearch i.bi-search{position:absolute;left:1rem;top:50%;transform:translateY(-50%);color:var(--p-400);pointer-events:none}
+.psearch input{width:100%;border:2px solid transparent;border-radius:999px;padding:.7rem 1rem .7rem 2.6rem;background:#fff;box-shadow:0 8px 22px rgba(8,47,77,.1);font-size:.9rem;color:var(--p-600);outline:none;transition:border-color .2s}
+.psearch input:focus{border-color:var(--p-300)}
+.psearch ul{position:absolute;left:0;right:0;top:calc(100% + .4rem);z-index:20;list-style:none;margin:0;padding:.35rem;background:#fff;border-radius:16px;box-shadow:0 18px 40px rgba(8,47,77,.2);max-height:300px;overflow-y:auto;animation:pdrop .2s ease-out}
+.psearch li{display:flex;align-items:center;gap:.7rem;padding:.4rem .6rem;border-radius:10px;cursor:pointer;font-size:.88rem;color:var(--p-600)}
+.psearch li img{width:26px;height:42px;object-fit:contain}
+.psearch li mark{background:none;padding:0;color:var(--p-300);font-weight:700}
+.psearch li.active,.psearch li:hover{background:var(--s-200,#e8f3fb)}
+.psearch li.none{cursor:default;color:var(--p-400);justify-content:center}
+@keyframes pdrop{from{opacity:0;transform:translateY(-6px)}}
+
+/* ---------- pop-up ---------- */
+/* Full-screen on every device: blurred page behind, big spinning bottle in front. */
+.ppop{position:fixed;inset:0;z-index:2000;width:100vw;height:100vh;height:100dvh;display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(ellipse at 50% 40%,rgba(31,120,190,.55) 0%,rgba(8,47,77,.82) 70%);
+  backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);
+  opacity:0;visibility:hidden;transition:opacity .35s,visibility .35s;overflow:hidden}
+.ppop.open{opacity:1;visibility:visible}
+.ppop-card{--bh:min(calc(100dvh - 240px),640px);width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:56px 16px 24px;text-align:center;color:#fff;transform:scale(.7);opacity:0;transition:transform .55s cubic-bezier(.2,1.3,.4,1),opacity .35s}
+.ppop.open .ppop-card{transform:none;opacity:1}
+.ppop-close{position:absolute;top:16px;right:16px;width:46px;height:46px;border:0;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:1.25rem;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:background .2s,transform .3s;z-index:2}
+.ppop-close:hover{background:rgba(255,255,255,.3);transform:rotate(90deg)}
+.ppop-stage{position:relative;width:100%;height:var(--bh);min-height:220px;perspective:1200px;display:flex;align-items:center;justify-content:center}
+.ppop-orbit{position:absolute;width:min(calc(var(--bh) * .9),92vw);aspect-ratio:1;border-radius:50%;border:2px dashed rgba(255,255,255,.45);animation:porbit 10s linear infinite}
+.ppop-orbit.o2{width:min(calc(var(--bh) * .68),70vw);border-style:dotted;border-color:rgba(156,201,234,.6);animation-duration:7s;animation-direction:reverse}
+.ppop-orbit::before,.ppop-orbit::after{content:"";position:absolute;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 0 16px #fff,0 0 30px var(--p-300)}
+.ppop-orbit::before{top:-8px;left:calc(50% - 7px)}
+.ppop-orbit::after{bottom:-8px;left:calc(50% - 7px);background:var(--p-200,#9cc9ea)}
+.ppop-glow{position:absolute;width:min(calc(var(--bh) * .6),70vw);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.85) 0%,rgba(156,201,234,.35) 50%,transparent 70%)}
+.ppop-bottle{position:relative;height:calc(var(--bh) * .95);aspect-ratio:300/720;transform-style:preserve-3d}
+.ppop.open .ppop-bottle{animation:pspin 1.4s cubic-bezier(.25,.8,.3,1) both,pfloat 4s ease-in-out 1.4s infinite}
+/* the bottle keeps turning; two faces so the label reads correctly from the back too */
+.ppop-turn{position:absolute;inset:0;transform-style:preserve-3d;animation:pturn 6s linear infinite}
+.ppop-turn img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;backface-visibility:hidden;-webkit-backface-visibility:hidden;filter:drop-shadow(0 24px 28px rgba(0,0,0,.35));
+  /* soften the photo's edges so its background doesn't show as a box */
+  -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 16%,#000 84%,transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 16%,#000 84%,transparent 100%)}
+.ppop-turn img.back{transform:rotateY(180deg)}
+.ppop-card h3{font-family:'Cormorant Garamond',serif;font-weight:700;font-size:clamp(1.8rem,5vw,2.8rem);color:#fff;margin:1rem 0 .2rem;text-shadow:0 4px 18px rgba(0,0,0,.3)}
+.ppop-card p{font-size:.85rem;color:rgba(255,255,255,.8);margin:0 0 1.1rem}
+.ppop-actions{display:flex;gap:.6rem;justify-content:center;flex-wrap:wrap}
+@keyframes porbit{to{transform:rotate(360deg)}}
+@keyframes pspin{from{transform:rotateY(-720deg) scale(.2);opacity:0}50%{opacity:1}to{transform:rotateY(0) scale(1)}}
+@keyframes pfloat{50%{transform:translateY(-14px)}}
+@keyframes pturn{to{transform:rotateY(360deg)}}
+body.ppop-lock{overflow:hidden}
+@media (prefers-reduced-motion:reduce){
+  .ppop-orbit,.ppop.open .ppop-bottle,.ppop-turn{animation:none}
+}
+</style>
+
+<section class="partners" id="partners">
+  <div class="container">
+    <h2 class="sec-title reveal">Our Branding Partners</h2>
+    <p class="lead-text reveal">Businesses that serve Panchamul spring water in bottles carrying their own name.</p>
+
+    <div class="pfind">
+      <div class="ptotal"><b data-count="{{ partners|length }}">{{ partners|length }}</b> Branding Partner{{ partners|length|pluralize }}</div>
+      <div class="psearch">
+        <i class="bi bi-search" aria-hidden="true"></i>
+        <input type="search" placeholder="Find a partner by name…" autocomplete="off" aria-label="Search branding partners"
+               role="combobox" aria-expanded="false" aria-controls="psearchList" data-partner-search>
+        <ul id="psearchList" role="listbox" hidden></ul>
+      </div>
+    </div>
+
+    <div class="pring" data-partner-ring tabindex="0" role="region" aria-roledescription="carousel" aria-label="Branding partners – drag, swipe, scroll or use arrow keys to rotate">
+      <div class="pring-floor" aria-hidden="true"></div>
+      <div class="pring-track">
+        {# A fixed ring of up to 12 bottles; with more partners, each bottle swaps to the next partner while it is hidden at the back. #}
+        {% for partner in partners|slice:":12" %}
+          <a class="pring-item"{% if partner.website %} href="{{ partner.website }}" target="_blank" rel="noopener"{% endif %} draggable="false">
+            <img src="{{ partner.image.url }}" alt="{{ partner.name }} branded bottle" loading="lazy" draggable="false">
+            <span>{{ partner.name }}</span>
+          </a>
+        {% endfor %}
+      </div>
+    </div>
+
+    <ul hidden data-partner-list>
+      {% for partner in partners %}<li data-name="{{ partner.name }}" data-img="{{ partner.image.url }}" data-url="{{ partner.website }}"></li>{% endfor %}
+    </ul>
+
+    <p class="pring-hint"><i class="bi bi-hand-index"></i>Drag, swipe or scroll to spin · tap a bottle to see it</p>
+  </div>
+
+  <div class="ppop" data-partner-pop role="dialog" aria-modal="true" aria-labelledby="ppopName" aria-hidden="true">
+    <div class="ppop-card">
+      <button type="button" class="ppop-close" aria-label="Close"><i class="bi bi-x-lg"></i></button>
+      <div class="ppop-stage">
+        <div class="ppop-orbit" aria-hidden="true"></div>
+        <div class="ppop-orbit o2" aria-hidden="true"></div>
+        <div class="ppop-glow" aria-hidden="true"></div>
+        <div class="ppop-bottle">
+          <div class="ppop-turn"><img class="front" alt=""><img class="back" alt="" aria-hidden="true"></div>
+        </div>
+      </div>
+      <h3 id="ppopName"></h3>
+      <p>Proud Panchamul branding partner</p>
+      <div class="ppop-actions">
+        <a class="btn-pill light" data-pop-site target="_blank" rel="noopener">Visit website</a>
+        <a class="btn-pill light" href="{% url 'branding:apply' %}#apply">Get your own label</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+(() => {
+  const stage = document.querySelector('[data-partner-ring]');
+  if (!stage) return;
+
+  const track = stage.querySelector('.pring-track');
+  const items = [...track.children];
+  const partners = [...document.querySelectorAll('[data-partner-list] li')].map(li => li.dataset);
+  const n = items.length;                // bottles on the ring (max 12)
+  const total = partners.length;         // all partners
+  const step = 360 / n;
+  const shown = items.map((_, i) => i);  // which partner each bottle currently shows
+
+  // Show partner `p` on bottle `el`.
+  function fill(el, p) {
+    const d = partners[p];
+    const img = el.querySelector('img');
+    img.src = d.img;
+    img.alt = d.name + ' branded bottle';
+    el.querySelector('span').textContent = d.name;
+    if (d.url) {
+      el.href = d.url; el.target = '_blank'; el.rel = 'noopener';
+    } else {
+      el.removeAttribute('href'); el.removeAttribute('target');
+    }
+  }
+
+  // Each time a bottle passes the back of the ring it moves on by n partners,
+  // so neighbours stay in order and every partner comes round in turn.
+  function cycle() {
+    if (total <= n) return;
+    items.forEach((el, i) => {
+      const lap = Math.floor((i * step + angle + 180) / 360);
+      const p = (((i - n * lap) % total) + total) % total;
+      if (p !== shown[i]) { shown[i] = p; fill(el, p); }
+    });
+  }
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const AUTO_SPEED = 0.12;   // degrees per frame (~7°/s) when idle
+  const FRICTION = 0.94;     // how fast a flick slows down
+
+  let angle = 0;             // current ring rotation
+  let velocity = 0;          // spin from flicks / wheel
+  let radius = 0;
+  let dragging = false;
+  let lastX = 0;
+  let lastMove = 0;
+  let moved = 0;
+  let idleUntil = 0;         // pause auto-spin briefly after the user touches it
+  let visible = true;
+
+  function layout() {
+    const w = stage.clientWidth;
+    const h = stage.clientHeight;
+    const itemH = h * 0.78;
+    const itemW = Math.min(itemH * 0.5, 170, w / 4.2);   // smaller bottles on phones so the whole ring fits
+    stage.style.setProperty('--w', itemW + 'px');
+    stage.style.setProperty('--h', itemH + 'px');
+
+    // Spread the bottles so neighbours don't overlap, but keep the ring inside the stage.
+    const needed = n > 1 ? (itemW * 1.25) / (2 * Math.sin(Math.PI / n)) : 0;
+    radius = n > 1 ? Math.max(needed, w * 0.25) : 0;
+
+    items.forEach((el, i) => { el.dataset.base = i * step; });
+    render();
+  }
+
+  function render() {
+    cycle();
+    track.style.transform = `translateZ(${-radius}px) rotateY(${angle}deg)`;
+    items.forEach(el => {
+      const a = +el.dataset.base;
+      el.style.transform = `rotateY(${a}deg) translateZ(${radius}px) rotateY(${-a - angle}deg)`;
+      // Bottles always face the viewer; dim and push back the ones behind the ring.
+      const facing = Math.cos((a + angle) * Math.PI / 180);   // 1 = front, -1 = back
+      el.style.opacity = (0.35 + 0.65 * (facing + 1) / 2).toFixed(2);
+      el.style.filter = facing < 0 ? `blur(${(-facing * 1.5).toFixed(1)}px)` : '';
+      el.style.zIndex = Math.round((facing + 1) * 100);
+    });
+  }
+
+  function tick(now) {
+    if (visible) {
+      if (!dragging) {
+        if (Math.abs(velocity) > 0.01) {
+          angle += velocity;
+          velocity *= FRICTION;
+        } else if (!reduceMotion && now > idleUntil) {
+          angle -= AUTO_SPEED;
+        }
+      }
+      render();
+    }
+    requestAnimationFrame(tick);
+  }
+
+  const pause = () => { idleUntil = performance.now() + 2500; };
+
+  // ----- drag (mouse) / swipe (touch) -----
+  stage.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    dragging = true;
+    moved = 0;
+    velocity = 0;
+    lastX = e.clientX;
+    lastMove = performance.now();
+    stage.setPointerCapture(e.pointerId);
+    stage.classList.add('dragging');
+  });
+
+  stage.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    const dx = e.clientX - lastX;
+    const now = performance.now();
+    const delta = dx * 0.35;
+    angle += delta;
+    velocity = delta / Math.max(1, (now - lastMove) / 16.7);
+    moved += Math.abs(dx);
+    lastX = e.clientX;
+    lastMove = now;
+  });
+
+  const endDrag = () => {
+    if (!dragging) return;
+    dragging = false;
+    stage.classList.remove('dragging');
+    if (performance.now() - lastMove > 80) velocity = 0;   // held still before letting go
+    pause();
+  };
+  stage.addEventListener('pointerup', endDrag);
+  stage.addEventListener('pointercancel', endDrag);
+
+  // Tapping a bottle opens its pop-up (a drag is not a tap).
+  stage.addEventListener('click', e => {
+    const el = e.target.closest('.pring-item');
+    if (!el) return;
+    e.preventDefault();
+    if (moved > 6) return;
+    openPop(shown[items.indexOf(el)], el);
+  }, true);
+
+  // ================= POP-UP =================
+  const pop = document.querySelector('[data-partner-pop]');
+  document.body.appendChild(pop);   // escape any transformed / stacked parent so it covers the whole screen
+  const popImg = pop.querySelector('.ppop-turn img.front');
+  const popBack = pop.querySelector('.ppop-turn img.back');
+  const popBottle = pop.querySelector('.ppop-bottle');
+  const popName = pop.querySelector('#ppopName');
+  const popSite = pop.querySelector('[data-pop-site]');
+  let returnFocus = null;
+
+  function openPop(p, from) {
+    const d = partners[p];
+    popImg.src = popBack.src = d.img;
+    popImg.alt = d.name + ' branded bottle';
+    popName.textContent = d.name;
+    popSite.hidden = !d.url;
+    if (d.url) popSite.href = d.url;
+    // restart the spin-in animation every time
+    popBottle.style.animation = 'none'; void popBottle.offsetWidth; popBottle.style.animation = '';
+    returnFocus = from || document.activeElement;
+    pop.classList.add('open');
+    pop.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('ppop-lock');
+    pop.querySelector('.ppop-close').focus({ preventScroll: true });
+    visible = false;   // pause the ring behind the blur
+  }
+
+  function closePop() {
+    if (!pop.classList.contains('open')) return;
+    pop.classList.remove('open');
+    pop.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('ppop-lock');
+    visible = true;
+    pause();
+    if (returnFocus === stage) stage.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    if (returnFocus) returnFocus.focus({ preventScroll: true });
+  }
+
+  pop.querySelector('.ppop-close').addEventListener('click', closePop);
+  pop.addEventListener('click', e => { if (e.target === pop) closePop(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closePop(); });
+
+  // ================= SEARCH =================
+  const input = document.querySelector('[data-partner-search]');
+  const list = document.getElementById('psearchList');
+  let matches = [];
+  let active = -1;
+
+  const esc = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  function showList() {
+    const q = input.value.trim().toLowerCase();
+    active = -1;
+    if (!q) { list.hidden = true; input.setAttribute('aria-expanded', 'false'); return; }
+
+    matches = partners
+      .map((d, i) => ({ i, at: d.name.toLowerCase().indexOf(q) }))
+      .filter(m => m.at >= 0)
+      .sort((a, b) => (a.at === 0 ? 0 : 1) - (b.at === 0 ? 0 : 1) || partners[a.i].name.localeCompare(partners[b.i].name))
+      .slice(0, 8);
+
+    list.innerHTML = matches.length
+      ? matches.map((m, k) => {
+          const name = partners[m.i].name;
+          const hi = esc(name.slice(0, m.at)) + '<mark>' + esc(name.slice(m.at, m.at + q.length)) + '</mark>' + esc(name.slice(m.at + q.length));
+          return `<li role="option" id="pso${k}" data-k="${k}"><img src="${esc(partners[m.i].img)}" alt="">${hi}</li>`;
+        }).join('')
+      : '<li class="none">No partner found</li>';
+    list.hidden = false;
+    input.setAttribute('aria-expanded', 'true');
+  }
+
+  function setActive(k) {
+    list.querySelectorAll('li').forEach((li, j) => li.classList.toggle('active', j === k));
+    active = k;
+    if (k >= 0) { input.setAttribute('aria-activedescendant', 'pso' + k); list.children[k].scrollIntoView({ block: 'nearest' }); }
+    else input.removeAttribute('aria-activedescendant');
+  }
+
+  function choose(k) {
+    const m = matches[k];
+    if (!m) return;
+    list.hidden = true;
+    input.setAttribute('aria-expanded', 'false');
+    openPop(m.i, input);
+  }
+
+  input.addEventListener('input', showList);
+  input.addEventListener('focus', showList);
+  input.addEventListener('keydown', e => {
+    if (list.hidden || !matches.length) return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); setActive((active + 1) % matches.length); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((active - 1 + matches.length) % matches.length); }
+    else if (e.key === 'Enter') { e.preventDefault(); choose(active >= 0 ? active : 0); }
+  });
+  list.addEventListener('mousedown', e => e.preventDefault());   // keep focus in the box
+  list.addEventListener('click', e => {
+    const li = e.target.closest('li[data-k]');
+    if (li) choose(+li.dataset.k);
+  });
+  document.addEventListener('click', e => {
+    if (!e.target.closest('.psearch')) { list.hidden = true; input.setAttribute('aria-expanded', 'false'); }
+  });
+
+  // Shareable link: ?partner=<name> opens that partner straight away.
+  const wanted = new URLSearchParams(location.search).get('partner');
+  if (wanted) {
+    const p = partners.findIndex(d => d.name.toLowerCase() === wanted.trim().toLowerCase());
+    if (p >= 0) setTimeout(() => openPop(p, stage), 300);   // closing returns focus (and scroll) to the ring
+  }
+
+  // ================= TOTAL: count up when it scrolls into view =================
+  const counter = document.querySelector('.ptotal b');
+  const target = +counter.dataset.count;
+  if (!reduceMotion && target > 1 && 'IntersectionObserver' in window) {
+    counter.textContent = '0';
+    const io = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      io.disconnect();
+      const t0 = performance.now();
+      const run = now => {
+        const k = Math.min(1, (now - t0) / 1200);
+        counter.textContent = Math.round(target * (1 - Math.pow(1 - k, 3)));
+        if (k < 1) requestAnimationFrame(run);
+      };
+      requestAnimationFrame(run);
+    });
+    io.observe(counter);
+  }
+
+  // ----- mouse wheel / trackpad: up-down turns the ring -----
+  stage.addEventListener('wheel', e => {
+    e.preventDefault();
+    const d = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+    velocity += Math.max(-6, Math.min(6, d * 0.02));
+    pause();
+  }, { passive: false });
+
+  // ----- keyboard -----
+  stage.addEventListener('keydown', e => {
+    if (e.key === 'ArrowLeft') { velocity -= 3; pause(); e.preventDefault(); }
+    if (e.key === 'ArrowRight') { velocity += 3; pause(); e.preventDefault(); }
+  });
+
+  stage.addEventListener('mouseenter', pause);
+
+  // Don't burn CPU when the section is off-screen.
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; }).observe(stage);
+  }
+
+  window.addEventListener('resize', layout);
+  layout();
+  requestAnimationFrame(tick);
+})();
+</script>
+{% endif %}

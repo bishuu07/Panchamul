@@ -1,55 +1,60 @@
+from datetime import date, timedelta
+from decimal import Decimal
 
-from django.contrib.auth.decorators import login_required
-from .models import DealerCustomer, DealerSalesReturn, DealerSalesReturnItem
-from django.shortcuts import render, redirect,get_object_or_404
-from dealers.models import DealerProfile
-from inventory.models import DealerStock
-from .forms import DealerCustomerForm,DealerSaleForm, DealerVehicleForm,DealerSponsorForm, CompanyPaymentForm
-from dealers.models import DealerProfile
-from inventory.models import Dispatch, DispatchItem,Product,DealerStock
-from decimal import Decimal
-from django.utils import timezone
-from decimal import Decimal
-from django.db.models import Sum
-from datetime import date
-from .utils import add_customer_ledger
-from django.db import transaction
-from expenses.models import TripExpense
 from django.contrib import messages
 from django.core.paginator import Paginator
-from django.db.models import Q
+from django.db import transaction
+from django.db.models import Q, Sum
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.dateparse import parse_date
+from django.views.decorators.http import require_POST
 
+from accounts.decorators import dealer_required
+from accounts.utils import notify_company
+from dealers import ledger as dealer_ledger_service
+from dealers.forms import DealerPortalPaymentForm
+from dealers.models import DealerPayment, DealerProfile
+from fiscal.services import report_period
+from expenses.models import DealerExpense, TripExpense
+from inventory.models import DealerStock, Dispatch, Product
+from inventory.stock import InsufficientStock, change_dealer_stock
+from inventory.dispatch_receipt import parse_receipt, record_receipt
+
+from .forms import (
+    DealerCustomerForm,
+    DealerSponsorForm,
+    DealerVehicleForm,
+)
 from .models import (
-    DealerSale,
-    DealerSaleItem,
+    DealerCustomer,
     DealerCustomerLedger,
     DealerCustomerPayment,
-    DealerVehicle,
+    DealerSale,
+    DealerSaleItem,
+    DealerSalesReturn,
+    DealerSalesReturnItem,
+    DealerSponsor,
     DealerVehicle,
     VehicleDispatch,
-    VehicleTripItem,
-    DealerSponsor,
-    VehicleTrip,
     VehicleDispatchSale,
-    DealerCompanyLedger,
-    CompanyPayment,
-
-    
+    VehicleTrip,
+    VehicleTripItem,
 )
-from expenses.models import DealerExpense
+from .utils import add_customer_ledger, record_trip_customer_ledger
+from .daily_report import (
+    build_daily_report,
+    is_last_open_dispatch_closed,
+    send_daily_report,
+)
+from panchamul.atomic import RollbackAndRender, atomic_view
 
 
-
-
-
-
-
-@login_required
+@dealer_required('REPORT', 'can_view')
 def dealer_home(request):
 
-    profile = DealerProfile.objects.get(
-        admin_user=request.user
-    )
+    profile = request.dealer_profile
 
     dealer = profile.dealer
 
@@ -162,7 +167,7 @@ def dealer_home(request):
     # -----------------------------
     breakage_qty = (
         VehicleTripItem.objects.filter(
-            dispatch__dealer=dealer
+            trip__dispatch__dealer=dealer
         ).aggregate(
             total=Sum('breakage_qty')
         )['total'] or Decimal('0')
@@ -173,7 +178,7 @@ def dealer_home(request):
     # -----------------------------
     leakage_qty = (
         VehicleTripItem.objects.filter(
-            dispatch__dealer=dealer
+            trip__dispatch__dealer=dealer
         ).aggregate(
             total=Sum('leakage_qty')
         )['total'] or Decimal('0')
@@ -208,7 +213,7 @@ def dealer_home(request):
             dealer=dealer
         )
         .annotate(
-            total_due=Sum('dealersale__due_amount')
+            total_due=Sum('sales__due_amount')
         )
         .order_by('-total_due')[:5]
     )
@@ -243,21 +248,11 @@ def dealer_home(request):
     )
 
 
-# from django.http import HttpResponse
-# @login_required
-# def dealer_home(request):
-
-#     return HttpResponse("THIS IS MY DEALER HOME")
-
-
-
-@login_required
+@dealer_required('STOCK', 'can_view')
 def dealer_stock_list(request):
 
     try:
-        profile = DealerProfile.objects.get(
-            admin_user=request.user
-        )
+        profile = request.dealer_profile
 
         dealer = profile.dealer
 
@@ -281,13 +276,11 @@ def dealer_stock_list(request):
     )
 
 
-@login_required
+@dealer_required('CUSTOMER', 'can_view')
 def dealer_customer_list(request):
 
     try:
-        profile = DealerProfile.objects.get(
-            admin_user=request.user
-        )
+        profile = request.dealer_profile
         dealer = profile.dealer
 
     except DealerProfile.DoesNotExist:
@@ -333,13 +326,11 @@ def dealer_customer_list(request):
     )
 
 
-@login_required
+@dealer_required('CUSTOMER', 'can_add')
 def dealer_customer_create(request):
 
     try:
-        profile = DealerProfile.objects.get(
-            admin_user=request.user
-        )
+        profile = request.dealer_profile
         dealer = profile.dealer
 
     except DealerProfile.DoesNotExist:
@@ -365,837 +356,112 @@ def dealer_customer_create(request):
         }
     )
 
-from django.utils import timezone
-from inventory.models import Dispatch
-from dealers.models import DealerProfile
 
+@dealer_required('CUSTOMER', 'can_edit')
+def dealer_customer_edit(request, pk):
 
-
-@login_required
-def dealer_pending_dispatch_list(request):
-
-    profile = DealerProfile.objects.get(admin_user=request.user)
-    dealer = profile.dealer
-
-    dispatches = Dispatch.objects.filter(
-        dealer=dealer,
-        status='PENDING'
-    ).order_by('-id')
-
-    return render(
-        request,
-        'dealer_portal/dispatch_list.html',
-        {'dispatches': dispatches}
-    )
-
-
-
-# @login_required
-# def dealer_dispatch_approve(request, pk):
-
-
-#     profile = get_object_or_404(
-#         DealerProfile,
-#         admin_user=request.user
-#     )
-
-#     dealer = profile.dealer
-
-#     dispatch = get_object_or_404(
-#         Dispatch,
-#         pk=pk,
-#         dealer=dealer
-#     )
-
-#     # Do not process an already approved dispatch
-#     if dispatch.status != 'PENDING':
-
-#         return redirect(
-#             'dealer_dispatch_edit',
-#             dispatch.id
-#         )
-
-#     items = dispatch.items.select_related(
-#         'product'
-#     ).all()
-
-#     if request.method == 'POST':
-
-#         errors = []
-
-#         validated_items = []
-
-#         total_dispatched = Decimal('0')
-#         total_received = Decimal('0')
-#         total_damaged = Decimal('0')
-#         total_returned = Decimal('0')
-
-#         # -------------------------------------------------
-#         # 1. VALIDATE ALL ITEMS FIRST
-#         # -------------------------------------------------
-
-#         for item in items:
-
-#             try:
-
-#                 received_qty = Decimal(
-#                     request.POST.get(
-#                         f'received_{item.id}',
-#                         '0'
-#                     ) or '0'
-#                 )
-
-#                 damaged_qty = Decimal(
-#                     request.POST.get(
-#                         f'damaged_{item.id}',
-#                         '0'
-#                     ) or '0'
-#                 )
-
-#                 returned_qty = Decimal(
-#                     request.POST.get(
-#                         f'returned_{item.id}',
-#                         '0'
-#                     ) or '0'
-#                 )
-
-#             except Exception:
-
-#                 errors.append(
-#                     f'{item.product.name}: '
-#                     f'Invalid quantity entered.'
-#                 )
-
-#                 continue
-
-#             # ---------------------------------------------
-#             # Prevent negative quantities
-#             # ---------------------------------------------
-
-#             if (
-#                 received_qty < 0
-#                 or damaged_qty < 0
-#                 or returned_qty < 0
-#             ):
-
-#                 errors.append(
-#                     f'{item.product.name}: '
-#                     f'Quantities cannot be negative.'
-#                 )
-
-#                 continue
-
-#             # ---------------------------------------------
-#             # Received + Damaged + Returned
-#             # must equal Dispatched
-#             # ---------------------------------------------
-
-#             item_total = (
-#                 received_qty
-#                 + damaged_qty
-#                 + returned_qty
-#             )
-
-#             if item_total != item.dispatched_qty:
-
-#                 errors.append(
-#                     f'{item.product.name}: '
-#                     f'Dispatched {item.dispatched_qty}, '
-#                     f'but Received + Damaged + Returned = '
-#                     f'{item_total}.'
-#                 )
-
-#                 continue
-
-#             # ---------------------------------------------
-#             # Store validated data temporarily
-#             # ---------------------------------------------
-
-#             validated_items.append(
-#                 (
-#                     item,
-#                     received_qty,
-#                     damaged_qty,
-#                     returned_qty
-#                 )
-#             )
-
-#             total_dispatched += item.dispatched_qty
-#             total_received += received_qty
-#             total_damaged += damaged_qty
-#             total_returned += returned_qty
-
-#         # -------------------------------------------------
-#         # 2. STOP IF VALIDATION FAILED
-#         # -------------------------------------------------
-
-#         if errors:
-
-#             return render(
-#                 request,
-#                 'dealer_portal/dispatch_approval.html',
-#                 {
-#                     'dispatch': dispatch,
-#                     'items': items,
-#                     'errors': errors,
-#                 }
-#             )
-
-#         # -------------------------------------------------
-#         # 3. SAFETY CHECK
-#         # -------------------------------------------------
-
-#         if total_dispatched <= 0:
-
-#             return render(
-#                 request,
-#                 'dealer_portal/dispatch_approval.html',
-#                 {
-#                     'dispatch': dispatch,
-#                     'items': items,
-#                     'errors': [
-#                         'Dispatch has no valid quantity.'
-#                     ],
-#                 }
-#             )
-
-#         # -------------------------------------------------
-#         # 4. UPDATE EVERYTHING ATOMICALLY
-#         # -------------------------------------------------
-
-#         with transaction.atomic():
-
-#             # ---------------------------------------------
-#             # Update each dispatch item
-#             # and add RECEIVED quantity to DealerStock
-#             # ---------------------------------------------
-
-#             for (
-#                 item,
-#                 received_qty,
-#                 damaged_qty,
-#                 returned_qty
-#             ) in validated_items:
-
-#                 # -----------------------------------------
-#                 # Update dispatch item
-#                 # -----------------------------------------
-
-#                 item.received_qty = received_qty
-#                 item.damaged_qty = damaged_qty
-#                 item.returned_qty = returned_qty
-
-#                 item.save(
-#                     update_fields=[
-#                         'received_qty',
-#                         'damaged_qty',
-#                         'returned_qty'
-#                     ]
-#                 )
-
-#                 # -----------------------------------------
-#                 # Add ONLY received quantity to DealerStock
-#                 # -----------------------------------------
-
-#                 stock, created = DealerStock.objects.get_or_create(
-#                     dealer=dealer,
-#                     product=item.product,
-#                     defaults={
-#                         'quantity': Decimal('0')
-#                     }
-#                 )
-
-#                 stock.quantity += received_qty
-
-#                 stock.save(
-#                     update_fields=[
-#                         'quantity',
-#                         'updated_at'
-#                     ]
-#                 )
-
-#             # ---------------------------------------------
-#             # Mark dispatch approved
-#             # ---------------------------------------------
-
-#             dispatch.status = 'APPROVED'
-
-#             dispatch.dealer_approved_by = request.user
-
-#             dispatch.approved_at = timezone.now()
-
-#             dispatch.save(
-#                 update_fields=[
-#                     'status',
-#                     'dealer_approved_by',
-#                     'approved_at'
-#                 ]
-#             )
-
-#         # -------------------------------------------------
-#         # 5. RETURN TO DISPATCH LIST
-#         # -------------------------------------------------
-
-#         return redirect(
-#             'dealer_dispatch_list'
-#         )
-
-# # -----------------------------------------------------
-# # GET REQUEST
-# # -----------------------------------------------------
-
-#     return render(
-#         request,
-#         'dealer_portal/dispatch_approval.html',
-#         {
-#             'dispatch': dispatch,
-#             'items': items,
-#         }
-#     )
-
-
-@login_required
-def dealer_dispatch_approve(request, pk):
-
-    profile = get_object_or_404(
-        DealerProfile,
-        admin_user=request.user
-    )
-
-    dealer = profile.dealer
-
-    dispatch = get_object_or_404(
-        Dispatch,
+    customer = get_object_or_404(
+        DealerCustomer,
         pk=pk,
-        dealer=dealer
+        dealer=request.dealer
     )
 
-    # -------------------------------------------------
-    # Already approved/partial dispatch
-    # -------------------------------------------------
-
-    if dispatch.status != 'PENDING':
-
-        return redirect(
-            'dealer_dispatch_edit',
-            dispatch.id
-        )
-
-    items = list(
-        dispatch.items.select_related(
-            'product'
-        ).all()
+    form = DealerCustomerForm(
+        request.POST or None,
+        instance=customer
     )
 
-    # -------------------------------------------------
-    # POST
-    # -------------------------------------------------
+    if request.method == 'POST' and form.is_valid():
 
-    if request.method == 'POST':
+        form.save()
 
-        errors = []
+        messages.success(request, f'Customer {customer.name} saved.')
 
-        validated_items = []
-
-        total_dispatched = Decimal('0')
-        total_received = Decimal('0')
-        total_damaged = Decimal('0')
-        total_returned = Decimal('0')
-
-        # =================================================
-        # 1. VALIDATE ALL ITEMS FIRST
-        # =================================================
-
-        for item in items:
-
-            try:
-
-                received_qty = Decimal(
-                    request.POST.get(
-                        f'received_{item.id}',
-                        '0'
-                    ) or '0'
-                )
-
-                damaged_qty = Decimal(
-                    request.POST.get(
-                        f'damaged_{item.id}',
-                        '0'
-                    ) or '0'
-                )
-
-                returned_qty = Decimal(
-                    request.POST.get(
-                        f'returned_{item.id}',
-                        '0'
-                    ) or '0'
-                )
-
-            except Exception:
-
-                errors.append(
-                    f'{item.product.name}: '
-                    'Invalid quantity entered.'
-                )
-
-                continue
-
-            # -------------------------------------------------
-            # Prevent negative quantities
-            # -------------------------------------------------
-
-            if (
-                received_qty < 0
-                or damaged_qty < 0
-                or returned_qty < 0
-            ):
-
-                errors.append(
-                    f'{item.product.name}: '
-                    'Quantities cannot be negative.'
-                )
-
-                continue
-
-            # -------------------------------------------------
-            # Received + Damaged + Returned
-            # must equal Dispatched
-            # -------------------------------------------------
-
-            item_total = (
-                received_qty
-                + damaged_qty
-                + returned_qty
-            )
-
-            if item_total != item.dispatched_qty:
-
-                errors.append(
-                    f'{item.product.name}: '
-                    f'Dispatched {item.dispatched_qty}, '
-                    f'but Received + Damaged + Returned = '
-                    f'{item_total}.'
-                )
-
-                continue
-
-            # -------------------------------------------------
-            # Store validated values
-            # -------------------------------------------------
-
-            validated_items.append(
-                (
-                    item,
-                    received_qty,
-                    damaged_qty,
-                    returned_qty
-                )
-            )
-
-            total_dispatched += item.dispatched_qty
-            total_received += received_qty
-            total_damaged += damaged_qty
-            total_returned += returned_qty
-
-        # =================================================
-        # 2. STOP IF VALIDATION FAILED
-        # =================================================
-
-        if errors:
-
-            return render(
-                request,
-                'dealer_portal/dispatch_approval.html',
-                {
-                    'dispatch': dispatch,
-                    'items': items,
-                    'errors': errors,
-                }
-            )
-
-        # =================================================
-        # 3. SAFETY CHECK
-        # =================================================
-
-        if total_dispatched <= 0:
-
-            return render(
-                request,
-                'dealer_portal/dispatch_approval.html',
-                {
-                    'dispatch': dispatch,
-                    'items': items,
-                    'errors': [
-                        'Dispatch has no valid quantity.'
-                    ],
-                }
-            )
-
-        # =================================================
-        # 4. UPDATE EVERYTHING ATOMICALLY
-        # =================================================
-
-        with transaction.atomic():
-
-            # -------------------------------------------------
-            # Update dispatch items
-            # -------------------------------------------------
-
-            for (
-                item,
-                received_qty,
-                damaged_qty,
-                returned_qty
-            ) in validated_items:
-
-                item.received_qty = received_qty
-                item.damaged_qty = damaged_qty
-                item.returned_qty = returned_qty
-
-                item.save(
-                    update_fields=[
-                        'received_qty',
-                        'damaged_qty',
-                        'returned_qty'
-                    ]
-                )
-
-                # -------------------------------------------------
-                # Add ONLY received quantity to DealerStock
-                # -------------------------------------------------
-
-                stock, created = DealerStock.objects.get_or_create(
-                    dealer=dealer,
-                    product=item.product,
-                    defaults={
-                        'quantity': Decimal('0')
-                    }
-                )
-
-                current_stock = (
-                    stock.quantity
-                    or Decimal('0')
-                )
-
-                stock.quantity = (
-                    current_stock
-                    + received_qty
-                )
-
-                stock.save(
-                    update_fields=[
-                        'quantity',
-                        'updated_at'
-                    ]
-                )
-
-            # -------------------------------------------------
-            # Mark dispatch approved
-            # -------------------------------------------------
-
-            dispatch.status = 'APPROVED'
-
-            dispatch.dealer_approved_by = request.user
-
-            dispatch.approved_at = timezone.now()
-
-            dispatch.save(
-                update_fields=[
-                    'status',
-                    'dealer_approved_by',
-                    'approved_at'
-                ]
-            )
-
-            # =================================================
-            # COMPANY LEDGER
-            # =================================================
-            #
-            # Create ONE debit for this company dispatch.
-            #
-            # dispatch.total_amount is the amount the dealer
-            # owes the company for this dispatch.
-            #
-            # Do NOT create another ledger entry if one already
-            # exists.
-            # =================================================
-
-            ledger_exists = DealerCompanyLedger.objects.filter(
-                transaction_type='DISPATCH',
-                dispatch=dispatch
-            ).exists()
-
-            if not ledger_exists:
-
-                DealerCompanyLedger.objects.create(
-                    dealer=dealer,
-                    transaction_date=dispatch.dispatch_date,
-                    transaction_type='DISPATCH',
-                    dispatch=dispatch,
-                    debit=dispatch.total_amount,
-                    credit=Decimal('0'),
-                    remarks=(
-                        f'Company Dispatch '
-                        f'{dispatch.dispatch_no}'
-                    )
-                )
-
-        # =================================================
-        # 5. SUCCESS MESSAGE
-        # =================================================
-
-        messages.success(
-            request,
-            f'Dispatch {dispatch.dispatch_no} approved successfully.'
-        )
-
-        # =================================================
-        # 6. RETURN TO DISPATCH LIST
-        # =================================================
-
-        return redirect(
-            'dealer_dispatch_list'
-        )
-
-    # =====================================================
-    # GET REQUEST
-    # =====================================================
+        return redirect('dealer_customer_list')
 
     return render(
         request,
-        'dealer_portal/dispatch_approval.html',
+        'dealer_portal/customer_create.html',
         {
-            'dispatch': dispatch,
-            'items': items,
+            'form': form,
+            'title': 'Edit Customer',
+            'customer': customer,
         }
     )
 
 
+@require_POST
+@dealer_required('CUSTOMER', 'can_delete')
+def dealer_customer_delete(request, pk):
 
-# @login_required
-# def dealer_dispatch_edit(request, pk):
+    from panchamul.records import delete_or_deactivate
 
-#     profile = get_object_or_404(
-#         DealerProfile,
-#         admin_user=request.user
-#     )
-
-#     dealer = profile.dealer
-
-#     dispatch = get_object_or_404(
-#         Dispatch,
-#         pk=pk,
-#         dealer=dealer
-#     )
-
-#     # Only approved/partial dispatches can be edited.
-#     if dispatch.status not in ['APPROVED', 'PARTIAL']:
-
-#         return redirect(
-#             'dealer_dispatch_approval',
-#             dispatch.id
-#         )
-
-#     items = list(
-#         dispatch.items.select_related(
-#             'product'
-#         ).all()
-#     )
-
-#     if request.method == 'POST':
-
-#         errors = []
-
-#         # Store old received quantities first.
-#         old_received = {}
-
-#         for item in items:
-
-#             old_received[item.id] = (
-#                 item.received_qty or Decimal('0')
-#             )
-
-#         # -----------------------------------
-#         # Validate everything FIRST
-#         # -----------------------------------
-
-#         new_values = {}
-
-#         for item in items:
-
-#             received_qty = Decimal(
-#                 request.POST.get(
-#                     f'received_{item.id}',
-#                     '0'
-#                 ) or '0'
-#             )
-
-#             damaged_qty = Decimal(
-#                 request.POST.get(
-#                     f'damaged_{item.id}',
-#                     '0'
-#                 ) or '0'
-#             )
-
-#             returned_qty = Decimal(
-#                 request.POST.get(
-#                     f'returned_{item.id}',
-#                     '0'
-#                 ) or '0'
-#             )
-
-#             if (
-#                 received_qty < 0
-#                 or damaged_qty < 0
-#                 or returned_qty < 0
-#             ):
-
-#                 errors.append(
-#                     f'{item.product.name}: '
-#                     'quantities cannot be negative.'
-#                 )
-
-#                 continue
-
-#             total = (
-#                 received_qty
-#                 + damaged_qty
-#                 + returned_qty
-#             )
-
-#             if total != item.dispatched_qty:
-
-#                 errors.append(
-#                     f'{item.product.name}: '
-#                     f'Dispatched {item.dispatched_qty}, '
-#                     f'but Received + Damaged + Returned = '
-#                     f'{total}.'
-#                 )
-
-#                 continue
-
-#             new_values[item.id] = {
-#                 'received': received_qty,
-#                 'damaged': damaged_qty,
-#                 'returned': returned_qty,
-#             }
-
-#         # Don't modify database if anything is invalid.
-#         if errors:
-
-#             return render(
-#                 request,
-#                 'dealer_portal/dispatch_approval.html',
-#                 {
-#                     'dispatch': dispatch,
-#                     'items': items,
-#                     'errors': errors,
-#                     'edit_mode': True,
-#                 }
-#             )
-
-#         # -----------------------------------
-#         # Update stock + dispatch items
-#         # -----------------------------------
-
-#         for item in items:
-
-#             values = new_values[item.id]
-
-#             new_received = values['received']
-
-#             old_qty = old_received[item.id]
-
-#             # Difference in received stock
-#             stock_difference = (
-#                 new_received - old_qty
-#             )
-
-#             if stock_difference != 0:
-
-#                 stock, created = DealerStock.objects.get_or_create(
-#                     dealer=dealer,
-#                     product=item.product,
-#                     defaults={
-#                         'quantity': Decimal('0')
-#                     }
-#                 )
-
-#                 current_stock = (
-#                     stock.quantity
-#                     or Decimal('0')
-#                 )
-
-#                 new_stock = (
-#                     current_stock
-#                     + stock_difference
-#                 )
-
-#                 # Never allow negative stock
-#                 if new_stock < 0:
-
-#                     errors.append(
-#                         f'{item.product.name}: '
-#                         'stock cannot become negative.'
-#                     )
-
-#                     continue
-
-#                 stock.quantity = new_stock
-#                 stock.save(
-#                     update_fields=['quantity']
-#                 )
-
-#             # Update dispatch item
-#             item.received_qty = values['received']
-#             item.damaged_qty = values['damaged']
-#             item.returned_qty = values['returned']
-
-#             item.save(
-#                 update_fields=[
-#                     'received_qty',
-#                     'damaged_qty',
-#                     'returned_qty'
-#                 ]
-#             )
-
-#         if errors:
-
-#             return render(
-#                 request,
-#                 'dealer_portal/dispatch_approval.html',
-#                 {
-#                     'dispatch': dispatch,
-#                     'items': items,
-#                     'errors': errors,
-#                     'edit_mode': True,
-#                 }
-#             )
-
-#         return redirect(
-#             'dealer_dispatch_list'
-#         )
-
-#     return render(
-#         request,
-#         'dealer_portal/dispatch_approval.html',
-#         {
-#             'dispatch': dispatch,
-#             'items': items,
-#             'edit_mode': True,
-#         }
-#     )
-
-
-@login_required
-def dealer_dispatch_edit(request, pk):
-
-    profile = get_object_or_404(
-        DealerProfile,
-        admin_user=request.user
+    customer = get_object_or_404(
+        DealerCustomer,
+        pk=pk,
+        dealer=request.dealer
     )
 
-    dealer = profile.dealer
+    delete_or_deactivate(request, customer, f'Customer {customer.name}')
+
+    return redirect('dealer_customer_list')
+
+
+@dealer_required('VEHICLE', 'can_edit')
+def vehicle_edit(request, pk):
+
+    vehicle = get_object_or_404(
+        DealerVehicle,
+        pk=pk,
+        dealer=request.dealer
+    )
+
+    form = DealerVehicleForm(
+        request.POST or None,
+        instance=vehicle
+    )
+
+    if request.method == 'POST' and form.is_valid():
+
+        form.save()
+
+        messages.success(request, f'Vehicle {vehicle.vehicle_no} saved.')
+
+        return redirect('vehicle_list')
+
+    return render(
+        request,
+        'dealer_portal/vehicle_create.html',
+        {
+            'form': form,
+            'title': 'Edit Vehicle',
+            'vehicle': vehicle,
+        }
+    )
+
+
+@require_POST
+@dealer_required('VEHICLE', 'can_delete')
+def vehicle_delete(request, pk):
+
+    from panchamul.records import delete_or_deactivate
+
+    vehicle = get_object_or_404(
+        DealerVehicle,
+        pk=pk,
+        dealer=request.dealer
+    )
+
+    delete_or_deactivate(request, vehicle, f'Vehicle {vehicle.vehicle_no}')
+
+    return redirect('vehicle_list')
+
+
+def _dispatch_receipt_view(request, pk, is_edit):
+    """Approve (is_edit=False) or correct (is_edit=True) a company
+    dispatch. The rules are in inventory/dispatch_receipt.py."""
+
+    dealer = request.dealer
 
     dispatch = get_object_or_404(
         Dispatch,
@@ -1203,316 +469,99 @@ def dealer_dispatch_edit(request, pk):
         dealer=dealer
     )
 
-    # -------------------------------------------------
-    # Only approved/partial dispatches can be edited.
-    # -------------------------------------------------
+    if is_edit and dispatch.status == 'PENDING':
+        return redirect('dealer_dispatch_approval', dispatch.id)
 
-    if dispatch.status not in ['APPROVED', 'PARTIAL']:
+    if not is_edit and dispatch.status != 'PENDING':
+        return redirect('dealer_dispatch_edit', dispatch.id)
 
-        return redirect(
-            'dealer_dispatch_approval',
-            dispatch.id
+    items = list(dispatch.items.select_related('product'))
+
+    def page(errors=None):
+        return render(
+            request,
+            'dealer_portal/dispatch_approval.html',
+            {
+                'dispatch': dispatch,
+                'items': items,
+                'errors': errors,
+                'edit_mode': is_edit,
+                'remarks': request.POST.get('receipt_remarks', dispatch.receipt_remarks),
+            }
         )
 
-    items = list(
-        dispatch.items.select_related(
-            'product'
-        ).all()
-    )
+    if request.method != 'POST':
+        return page()
 
-    # -------------------------------------------------
-    # POST
-    # -------------------------------------------------
+    receipts, errors = parse_receipt(items, request.POST)
 
-    if request.method == 'POST':
+    if not errors and not receipts:
+        errors = ['Dispatch has no items.']
 
-        errors = []
+    if errors:
+        return page(errors)
 
-        # -------------------------------------------------
-        # Store old received quantities
-        # -------------------------------------------------
+    try:
 
-        old_received = {}
+        with transaction.atomic():
 
-        for item in items:
+            if not is_edit:
+                # Claim the dispatch so a double submit can't add the
+                # received stock twice.
+                claimed = Dispatch.objects.filter(
+                    pk=dispatch.pk,
+                    status='PENDING'
+                ).update(status='APPROVED')
 
-            old_received[item.id] = (
-                item.received_qty
-                or Decimal('0')
-            )
+                if not claimed:
+                    return redirect('dealer_dispatch_edit', dispatch.id)
 
-        # -------------------------------------------------
-        # Validate everything first
-        # -------------------------------------------------
-
-        new_values = {}
-
-        for item in items:
-
-            try:
-
-                received_qty = Decimal(
-                    request.POST.get(
-                        f'received_{item.id}',
-                        '0'
-                    ) or '0'
-                )
-
-                damaged_qty = Decimal(
-                    request.POST.get(
-                        f'damaged_{item.id}',
-                        '0'
-                    ) or '0'
-                )
-
-                returned_qty = Decimal(
-                    request.POST.get(
-                        f'returned_{item.id}',
-                        '0'
-                    ) or '0'
-                )
-
-            except Exception:
-
-                errors.append(
-                    f'{item.product.name}: '
-                    'Invalid quantity entered.'
-                )
-
-                continue
-
-            # -------------------------------------------------
-            # Prevent negative quantities
-            # -------------------------------------------------
-
-            if (
-                received_qty < 0
-                or damaged_qty < 0
-                or returned_qty < 0
-            ):
-
-                errors.append(
-                    f'{item.product.name}: '
-                    'Quantities cannot be negative.'
-                )
-
-                continue
-
-            # -------------------------------------------------
-            # Received + Damaged + Returned
-            # must equal Dispatched
-            # -------------------------------------------------
-
-            total = (
-                received_qty
-                + damaged_qty
-                + returned_qty
-            )
-
-            if total != item.dispatched_qty:
-
-                errors.append(
-                    f'{item.product.name}: '
-                    f'Dispatched {item.dispatched_qty}, '
-                    f'but Received + Damaged + Returned = '
-                    f'{total}.'
-                )
-
-                continue
-
-            new_values[item.id] = {
-                'received': received_qty,
-                'damaged': damaged_qty,
-                'returned': returned_qty,
+            # Lock the items and re-read what was recorded before, so two
+            # edits at once can't both apply the same difference.
+            locked = {
+                i.pk: i for i in
+                dispatch.items.select_for_update().select_related('product')
             }
 
-        # -------------------------------------------------
-        # Stop if validation failed
-        # -------------------------------------------------
+            for r in receipts:
+                r.item = locked[r.item.pk]
 
-        if errors:
-
-            return render(
-                request,
-                'dealer_portal/dispatch_approval.html',
-                {
-                    'dispatch': dispatch,
-                    'items': items,
-                    'errors': errors,
-                    'edit_mode': True,
-                }
+            record_receipt(
+                dispatch,
+                receipts,
+                request.user,
+                remarks=request.POST.get('receipt_remarks', ''),
+                is_edit=is_edit,
             )
 
-        # =================================================
-        # CHECK STOCK CHANGES BEFORE MODIFYING DATABASE
-        # =================================================
+    except InsufficientStock as e:
+        return page([str(e)])
 
-        for item in items:
-
-            values = new_values[item.id]
-
-            new_received = values['received']
-
-            old_qty = old_received[item.id]
-
-            stock_difference = (
-                new_received - old_qty
-            )
-
-            if stock_difference < 0:
-
-                stock = DealerStock.objects.filter(
-                    dealer=dealer,
-                    product=item.product
-                ).first()
-
-                current_stock = (
-                    stock.quantity
-                    if stock
-                    else Decimal('0')
-                )
-
-                new_stock = (
-                    current_stock
-                    + stock_difference
-                )
-
-                if new_stock < 0:
-
-                    errors.append(
-                        f'{item.product.name}: '
-                        'stock cannot become negative.'
-                    )
-
-        # -------------------------------------------------
-        # Stop if stock validation failed
-        # -------------------------------------------------
-
-        if errors:
-
-            return render(
-                request,
-                'dealer_portal/dispatch_approval.html',
-                {
-                    'dispatch': dispatch,
-                    'items': items,
-                    'errors': errors,
-                    'edit_mode': True,
-                }
-            )
-
-        # =================================================
-        # UPDATE STOCK + DISPATCH ITEMS ATOMICALLY
-        # =================================================
-
-        with transaction.atomic():
-
-            for item in items:
-
-                values = new_values[item.id]
-
-                new_received = values['received']
-
-                old_qty = old_received[item.id]
-
-                # -------------------------------------------------
-                # Difference in dealer stock
-                # -------------------------------------------------
-
-                stock_difference = (
-                    new_received - old_qty
-                )
-
-                if stock_difference != 0:
-
-                    stock, created = DealerStock.objects.get_or_create(
-                        dealer=dealer,
-                        product=item.product,
-                        defaults={
-                            'quantity': Decimal('0')
-                        }
-                    )
-
-                    current_stock = (
-                        stock.quantity
-                        or Decimal('0')
-                    )
-
-                    stock.quantity = (
-                        current_stock
-                        + stock_difference
-                    )
-
-                    stock.save(
-                        update_fields=[
-                            'quantity',
-                            'updated_at'
-                        ]
-                    )
-
-                # -------------------------------------------------
-                # Update dispatch item
-                # -------------------------------------------------
-
-                item.received_qty = values['received']
-                item.damaged_qty = values['damaged']
-                item.returned_qty = values['returned']
-
-                item.save(
-                    update_fields=[
-                        'received_qty',
-                        'damaged_qty',
-                        'returned_qty'
-                    ]
-                )
-
-        # -------------------------------------------------
-        # IMPORTANT:
-        #
-        # DO NOT CREATE ANOTHER COMPANY LEDGER ENTRY HERE.
-        #
-        # The original DISPATCH debit already exists.
-        #
-        # Example:
-        #
-        # Dispatch 345345 = 20,000
-        #
-        # Editing:
-        # Received 200 -> 195
-        #
-        # does NOT create another 20,000 debit.
-        #
-        # -------------------------------------------------
-
-        messages.success(
-            request,
-            f'Dispatch {dispatch.dispatch_no} updated successfully.'
-        )
-
-        return redirect(
-            'dealer_dispatch_list'
-        )
-
-    # -------------------------------------------------
-    # GET REQUEST
-    # -------------------------------------------------
-
-    return render(
+    messages.success(
         request,
-        'dealer_portal/dispatch_approval.html',
-        {
-            'dispatch': dispatch,
-            'items': items,
-            'edit_mode': True,
-        }
+        f'Dispatch {dispatch.dispatch_no} '
+        + ('updated' if is_edit else 'approved')
+        + f'. You are charged Rs. {dispatch.charged_amount:.2f} for the '
+        'goods you received. The company has been notified.'
     )
 
-@login_required
+    return redirect('dealer_dispatch_list')
+
+
+@dealer_required('DISPATCH', 'can_add')
+def dealer_dispatch_approve(request, pk):
+    return _dispatch_receipt_view(request, pk, is_edit=False)
+
+
+@dealer_required('DISPATCH', 'can_edit')
+def dealer_dispatch_edit(request, pk):
+    return _dispatch_receipt_view(request, pk, is_edit=True)
+
+
+@dealer_required('DISPATCH', 'can_view')
 def dealer_dispatch_list(request):
 
-    profile = DealerProfile.objects.get(
-        admin_user=request.user
-    )
+    profile = request.dealer_profile
 
     dispatches = (
         Dispatch.objects
@@ -1551,13 +600,10 @@ def dealer_dispatch_list(request):
         }
     )
 
-@login_required
+@dealer_required('DISPATCH', 'can_view')
 def dealer_dispatch_detail(request, dispatch_id):
 
-    profile = get_object_or_404(
-        DealerProfile,
-        admin_user=request.user
-    )
+    profile = request.dealer_profile
 
     dealer = profile.dealer
 
@@ -1581,17 +627,11 @@ def dealer_dispatch_detail(request, dispatch_id):
     )
 
 
-
-from django.db import transaction
-
-@login_required
-@transaction.atomic
+@dealer_required('SALES', 'can_add')
+@atomic_view
 def dealer_sale_create(request):
 
-    profile = get_object_or_404(
-        DealerProfile,
-        admin_user=request.user
-    )
+    profile = request.dealer_profile
 
     dealer = profile.dealer
 
@@ -1648,8 +688,7 @@ def dealer_sale_create(request):
 
         if paid_amount < 0:
 
-            return render(
-                request,
+            raise RollbackAndRender(
                 "dealer_portal/sale_create.html",
                 {
                     "products": products,
@@ -1717,8 +756,7 @@ def dealer_sale_create(request):
 
             if qty < 0:
 
-                return render(
-                    request,
+                raise RollbackAndRender(
                     "dealer_portal/sale_create.html",
                     {
                         "products": products,
@@ -1731,8 +769,7 @@ def dealer_sale_create(request):
 
             if bonus_qty < 0:
 
-                return render(
-                    request,
+                raise RollbackAndRender(
                     "dealer_portal/sale_create.html",
                     {
                         "products": products,
@@ -1745,8 +782,7 @@ def dealer_sale_create(request):
 
             if rate < 0:
 
-                return render(
-                    request,
+                raise RollbackAndRender(
                     "dealer_portal/sale_create.html",
                     {
                         "products": products,
@@ -1782,8 +818,7 @@ def dealer_sale_create(request):
 
             if not stock:
 
-                return render(
-                    request,
+                raise RollbackAndRender(
                     "dealer_portal/sale_create.html",
                     {
                         "products": products,
@@ -1809,8 +844,7 @@ def dealer_sale_create(request):
 
             if stock.quantity < total_stock_required:
 
-                return render(
-                    request,
+                raise RollbackAndRender(
                     "dealer_portal/sale_create.html",
                     {
                         "products": products,
@@ -1853,12 +887,25 @@ def dealer_sale_create(request):
             # DEDUCT PHYSICAL STOCK
             # -------------------------------------
 
-            stock.quantity -= (
-                qty +
-                bonus_qty
-            )
+            try:
 
-            stock.save()
+                change_dealer_stock(
+                    dealer,
+                    product,
+                    -total_stock_required
+                )
+
+            except InsufficientStock as e:
+
+                raise RollbackAndRender(
+                    "dealer_portal/sale_create.html",
+                    {
+                        "products": products,
+                        "customers": customers,
+                        "stocks": stocks,
+                        "error": str(e)
+                    }
+                )
 
             # -------------------------------------
             # TOTALS
@@ -1935,12 +982,10 @@ def dealer_sale_create(request):
     )
 
 
-@login_required
+@dealer_required('SALES', 'can_view')
 def dealer_sale_list(request):
 
-    profile = DealerProfile.objects.get(
-        admin_user=request.user
-    )
+    profile = request.dealer_profile
 
     sales = (
         DealerSale.objects
@@ -1983,12 +1028,10 @@ def dealer_sale_list(request):
     )
 
 
-@login_required
+@dealer_required('SALES', 'can_view')
 def dealer_sales_return_list(request):
 
-    profile = DealerProfile.objects.get(
-        admin_user=request.user
-    )
+    profile = request.dealer_profile
 
     returns = (
         DealerSalesReturn.objects
@@ -2034,12 +1077,10 @@ def dealer_sales_return_list(request):
         }
     )
 
-@login_required
+@dealer_required('SALES', 'can_add')
 def dealer_sales_return_create(request):
 
-    profile = DealerProfile.objects.get(
-        admin_user=request.user
-    )
+    profile = request.dealer_profile
 
     dealer = profile.dealer
 
@@ -2061,116 +1102,14 @@ def dealer_sales_return_create(request):
             "return_date"
         )
 
-        sale = DealerSale.objects.get(
+        sale = get_object_or_404(
+            DealerSale,
             id=sale_id,
             dealer=dealer
         )
 
-        sales_return = DealerSalesReturn.objects.create(
-            dealer=dealer,
-            sale=sale,
-            return_no=return_no,
-            return_date=return_date
-        )
-
-        total_return = Decimal("0")
-
-        for item in sale.items.all():
-
-            qty = Decimal(
-                request.POST.get(
-                    f"return_qty_{item.id}",
-                    0
-                ) or 0
-            )
-
-            if qty <= 0:
-                continue
-
-            # -----------------------------
-            # Prevent over return
-            # -----------------------------
-            already_returned = (
-                DealerSalesReturnItem.objects.filter(
-                    sale_item=item
-                ).aggregate(
-                    total=Sum("return_qty")
-                )["total"] or Decimal("0")
-            )
-
-            available_qty = (
-                item.quantity -
-                already_returned
-            )
-
-            if qty > available_qty:
-
-                sales_return.delete()
-
-                return render(
-                    request,
-                    "dealer_portal/sales_return_create.html",
-                    {
-                        "sales": sales,
-                        "error":
-                        f"You can return only {available_qty} of {item.product.name}."
-                    }
-                )
-
-            amount = qty * item.rate
-
-            DealerSalesReturnItem.objects.create(
-                sales_return=sales_return,
-                sale_item=item,
-                product=item.product,
-                return_qty=qty,
-                rate=item.rate,
-                amount=amount
-            )
-
-            stock, created = DealerStock.objects.get_or_create(
-                dealer=dealer,
-                product=item.product,
-                defaults={
-                    "quantity": Decimal("0")
-                }
-            )
-
-            stock.quantity += qty
-            stock.save()
-
-            total_return += amount
-
-        # -----------------------------
-        # Save Return
-        # -----------------------------
-        sales_return.total_return_amount = total_return
-        sales_return.save()
-
-        # -----------------------------
-        # Update Sale Due
-        # -----------------------------
-        if total_return >= sale.due_amount:
-
-            sale.due_amount = Decimal("0")
-
-        else:
-
-            sale.due_amount -= total_return
-
-        sale.save()
-
-        # -----------------------------
-        # Update Customer Ledger
-        # -----------------------------
-        add_customer_ledger(
-            customer=sale.customer,
-            entry_type="SALES_RETURN",
-            credit=total_return
-        )
-
-        return redirect(
-            "dealer_sales_return_list"
+        return _create_dealer_sales_return(
+            request, dealer, sale, sales, return_no, return_date
         )
 
     return render(
@@ -2182,12 +1121,116 @@ def dealer_sales_return_create(request):
     )
 
 
-@login_required
+@atomic_view
+def _create_dealer_sales_return(
+    request, dealer, sale, sales, return_no, return_date
+):
+    """Body of dealer_sales_return_create; runs inside one transaction."""
+
+    sales_return = DealerSalesReturn.objects.create(
+        dealer=dealer,
+        sale=sale,
+        return_no=return_no,
+        return_date=return_date
+    )
+
+    total_return = Decimal("0")
+
+    for item in sale.items.all():
+
+        qty = Decimal(
+            request.POST.get(
+                f"return_qty_{item.id}",
+                0
+            ) or 0
+        )
+
+        if qty <= 0:
+            continue
+
+        # -----------------------------
+        # Prevent over return
+        # -----------------------------
+        already_returned = (
+            DealerSalesReturnItem.objects.filter(
+                sale_item=item
+            ).aggregate(
+                total=Sum("return_qty")
+            )["total"] or Decimal("0")
+        )
+
+        available_qty = (
+            item.quantity -
+            already_returned
+        )
+
+        if qty > available_qty:
+
+            raise RollbackAndRender(
+                "dealer_portal/sales_return_create.html",
+                {
+                    "sales": sales,
+                    "error":
+                    f"You can return only {available_qty} of {item.product.name}."
+                }
+            )
+
+        amount = qty * item.rate
+
+        DealerSalesReturnItem.objects.create(
+            sales_return=sales_return,
+            sale_item=item,
+            product=item.product,
+            return_qty=qty,
+            rate=item.rate,
+            amount=amount
+        )
+
+        change_dealer_stock(
+            dealer,
+            item.product,
+            qty
+        )
+
+        total_return += amount
+
+    # -----------------------------
+    # Save Return
+    # -----------------------------
+    sales_return.total_return_amount = total_return
+    sales_return.save()
+
+    # -----------------------------
+    # Update Sale Due
+    # -----------------------------
+    if total_return >= sale.due_amount:
+
+        sale.due_amount = Decimal("0")
+
+    else:
+
+        sale.due_amount -= total_return
+
+    sale.save()
+
+    # -----------------------------
+    # Update Customer Ledger
+    # -----------------------------
+    add_customer_ledger(
+        customer=sale.customer,
+        entry_type="SALES_RETURN",
+        credit=total_return
+    )
+
+    return redirect(
+        "dealer_sales_return_list"
+    )
+
+
+@dealer_required('CUSTOMER', 'can_view')
 def dealer_customer_payment_list(request):
 
-    profile = DealerProfile.objects.get(
-        admin_user=request.user
-    )
+    profile = request.dealer_profile
 
     payments = (
         DealerCustomerPayment.objects
@@ -2227,12 +1270,10 @@ def dealer_customer_payment_list(request):
             'search': search,
         }
     )
-@login_required
+@dealer_required('CUSTOMER', 'can_add')
 def dealer_customer_payment_create(request):
 
-    profile = DealerProfile.objects.get(
-        admin_user=request.user
-    )
+    profile = request.dealer_profile
 
     dealer = profile.dealer
 
@@ -2243,62 +1284,40 @@ def dealer_customer_payment_create(request):
 
     if request.method == "POST":
 
-        customer = DealerCustomer.objects.get(
-            id=request.POST.get("customer")
+        # Only this dealer's customers can be paid against.
+        customer = get_object_or_404(
+            DealerCustomer,
+            id=request.POST.get("customer") or 0,
+            dealer=dealer
         )
 
-        amount = Decimal(
-            request.POST.get(
-                "amount",
-                0
-            ) or 0
-        )
+        error = None
 
-        payment_date = request.POST.get(
-            "payment_date"
-        )
+        try:
+            amount = Decimal(request.POST.get("amount") or "0")
+        except Exception:
+            amount = Decimal("0")
 
-        DealerCustomerPayment.objects.create(
-            dealer=dealer,
-            customer=customer,
-            amount=amount,
-            payment_date=payment_date
-        )
+        payment_date = parse_date(request.POST.get("payment_date") or "")
 
-        remaining = amount
+        if amount <= 0:
+            error = "Enter an amount more than 0."
+        elif payment_date is None:
+            error = "Enter the payment date."
 
-        sales = DealerSale.objects.filter(
-            dealer=dealer,
-            customer=customer,
-            due_amount__gt=0
-        ).order_by(
-            "sale_date",
-            "id"
-        )
+        if error:
+            messages.error(request, error)
+            return render(
+                request,
+                "dealer_portal/customer_payment_create.html",
+                {"customers": customers}
+            )
 
-        for sale in sales:
+        _record_dealer_customer_payment(dealer, customer, amount, payment_date)
 
-            if remaining <= 0:
-                break
-
-            if remaining >= sale.due_amount:
-
-                remaining -= sale.due_amount
-
-                sale.due_amount = Decimal("0")
-
-            else:
-
-                sale.due_amount -= remaining
-
-                remaining = Decimal("0")
-
-            sale.save()
-
-        add_customer_ledger(
-            customer=customer,
-            entry_type="PAYMENT",
-            credit=amount
+        messages.success(
+            request,
+            f"Payment of Rs. {amount} from {customer.name} recorded."
         )
 
         return redirect(
@@ -2313,12 +1332,61 @@ def dealer_customer_payment_create(request):
         }
     )
 
-@login_required
+
+@transaction.atomic
+def _record_dealer_customer_payment(dealer, customer, amount, payment_date):
+    """Save the payment, settle the oldest unpaid counter sales first and
+    credit the customer ledger, all together."""
+
+    DealerCustomerPayment.objects.create(
+        dealer=dealer,
+        customer=customer,
+        amount=amount,
+        payment_date=payment_date
+    )
+
+    remaining = amount
+
+    sales = DealerSale.objects.filter(
+        dealer=dealer,
+        customer=customer,
+        due_amount__gt=0
+    ).order_by(
+        "sale_date",
+        "id"
+    )
+
+    for sale in sales:
+
+        if remaining <= 0:
+            break
+
+        if remaining >= sale.due_amount:
+
+            remaining -= sale.due_amount
+
+            sale.due_amount = Decimal("0")
+
+        else:
+
+            sale.due_amount -= remaining
+
+            remaining = Decimal("0")
+
+        sale.save()
+
+    add_customer_ledger(
+        customer=customer,
+        entry_type="PAYMENT",
+        credit=amount,
+        reference=f"Payment received on {payment_date}",
+    )
+
+
+@dealer_required('CUSTOMER', 'can_view')
 def dealer_customer_ledger_list(request):
 
-    profile = DealerProfile.objects.get(
-        admin_user=request.user
-    )
+    profile = request.dealer_profile
 
     # =====================================================
     # CUSTOMERS
@@ -2362,31 +1430,17 @@ def dealer_customer_ledger_list(request):
     )
 
 
-
-@login_required
+@dealer_required('CUSTOMER', 'can_view')
 def dealer_customer_ledger_detail(request, customer_id):
 
-    profile = get_object_or_404(
-        DealerProfile,
-        admin_user=request.user
-    )
-
-    print("================================")
-    print("LOGGED USER:", request.user)
-    print("PROFILE DEALER ID:", profile.dealer.id)
-    print("REQUESTED CUSTOMER ID:", customer_id)
+    profile = request.dealer_profile
 
     try:
         customer = DealerCustomer.objects.get(
             id=customer_id
         )
 
-        print("CUSTOMER FOUND:", customer.name)
-        print("CUSTOMER DEALER ID:", customer.dealer_id)
-
     except DealerCustomer.DoesNotExist:
-
-        print("CUSTOMER DOES NOT EXIST")
 
         return render(
             request,
@@ -2404,8 +1458,6 @@ def dealer_customer_ledger_detail(request, customer_id):
 
     if customer.dealer_id != profile.dealer.id:
 
-        print("!!! DEALER MISMATCH !!!")
-
         return render(
             request,
             "dealer_portal/customer_ledger_detail.html",
@@ -2416,11 +1468,7 @@ def dealer_customer_ledger_detail(request, customer_id):
                 "total_credit": Decimal("0"),
                 "total_bonus": Decimal("0"),
                 "balance": Decimal("0"),
-                "error": (
-                    f"Customer belongs to dealer "
-                    f"{customer.dealer_id}, but logged-in user "
-                    f"belongs to dealer {profile.dealer.id}."
-                )
+                "error": "Customer does not exist."
             }
         )
 
@@ -2498,12 +1546,10 @@ def dealer_customer_ledger_detail(request, customer_id):
     )
 
 
-@login_required
+@dealer_required('CUSTOMER', 'can_view')
 def dealer_outstanding_report(request):
 
-    profile = DealerProfile.objects.get(
-        admin_user=request.user
-    )
+    profile = request.dealer_profile
 
     dealer = profile.dealer
 
@@ -2594,13 +1640,10 @@ def dealer_outstanding_report(request):
     )
 
 
-
-@login_required
+@dealer_required('VEHICLE', 'can_view')
 def vehicle_list(request):
 
-    profile = DealerProfile.objects.get(
-        admin_user=request.user
-    )
+    profile = request.dealer_profile
 
     vehicles = DealerVehicle.objects.filter(
         dealer=profile.dealer
@@ -2617,13 +1660,10 @@ def vehicle_list(request):
     )
 
 
-
-@login_required
+@dealer_required('VEHICLE', 'can_add')
 def vehicle_create(request):
 
-    profile = DealerProfile.objects.get(
-        admin_user=request.user
-    )
+    profile = request.dealer_profile
 
     if request.method == 'POST':
 
@@ -2659,12 +1699,10 @@ def vehicle_create(request):
         }
     )
 
-@login_required
+@dealer_required('VEHICLE', 'can_view')
 def vehicle_dispatch_list(request):
 
-    profile = DealerProfile.objects.get(
-        admin_user=request.user
-    )
+    profile = request.dealer_profile
 
     dispatches = (
         VehicleDispatch.objects
@@ -2722,17 +1760,14 @@ def vehicle_dispatch_list(request):
     )
 
 
-@login_required
+@dealer_required('VEHICLE', 'can_add')
 def vehicle_dispatch_create(request):
 
     # -----------------------------------
     # Dealer Profile
     # -----------------------------------
 
-    profile = get_object_or_404(
-        DealerProfile,
-        admin_user=request.user
-    )
+    profile = request.dealer_profile
 
     dealer = profile.dealer
 
@@ -2872,18 +1907,14 @@ def vehicle_dispatch_create(request):
     )
 
 
-
-@login_required
+@dealer_required('VEHICLE', 'can_edit')
 def vehicle_dispatch_close(request, pk):
 
     # ==========================================
     # DEALER PROFILE
     # ==========================================
 
-    profile = get_object_or_404(
-        DealerProfile,
-        admin_user=request.user
-    )
+    profile = request.dealer_profile
 
     dealer = profile.dealer
 
@@ -3186,10 +2217,44 @@ def vehicle_dispatch_close(request, pk):
         # --------------------------------------
 
         dispatch.status = "CLOSED"
-
         dispatch.return_date = date.today()
-
         dispatch.save()
+
+        messages.success(
+            request,
+            f"Dispatch {dispatch.dispatch_no} closed."
+        )
+
+        # The last open vehicle dispatch of the day: email the day's
+        # report to the dealer's report emails.
+        if is_last_open_dispatch_closed(dispatch):
+
+            log = send_daily_report(
+                dealer,
+                dispatch.dispatch_date,
+                trigger="AUTO",
+                user=request.user,
+            )
+
+            if log.status == "SENT":
+                messages.success(
+                    request,
+                    f"That was the last vehicle dispatch of "
+                    f"{dispatch.dispatch_date:%d %b}. The daily report was "
+                    f"emailed to {len(dealer.report_email_list)} address(es)."
+                )
+            elif log.status == "FAILED":
+                messages.warning(
+                    request,
+                    "The daily report could not be emailed. You can send "
+                    "it again from Reports > Daily Report."
+                )
+            else:
+                messages.info(
+                    request,
+                    "No report emails are set for your dealer, so the daily "
+                    "report was not emailed. Ask the company to add them."
+                )
 
         return redirect(
             "vehicle_dispatch_list"
@@ -3225,18 +2290,14 @@ def vehicle_dispatch_close(request, pk):
     )
 
 
-
-@login_required
+@dealer_required('VEHICLE', 'can_view')
 def vehicle_dispatch_report(request, pk):
 
     # =========================================================
     # GET DEALER PROFILE
     # =========================================================
 
-    profile = get_object_or_404(
-        DealerProfile,
-        admin_user=request.user
-    )
+    profile = request.dealer_profile
 
     # =========================================================
     # GET DISPATCH
@@ -3491,17 +2552,14 @@ def vehicle_dispatch_report(request, pk):
 )
 
 
-@login_required
+@dealer_required('VEHICLE', 'can_view')
 def vehicle_trip_detail(request, trip_id):
 
     # =========================================================
     # DEALER PROFILE
     # =========================================================
 
-    profile = get_object_or_404(
-        DealerProfile,
-        admin_user=request.user
-    )
+    profile = request.dealer_profile
 
     dealer = profile.dealer
 
@@ -3666,16 +2724,11 @@ def vehicle_trip_detail(request, trip_id):
     )
 
 
-
-
-
 #now its working for vehicle dispatch for dealer for latesst update
-@login_required
+@dealer_required('VEHICLE', 'can_view')
 def vehicle_dispatch_detail(request, pk):
 
-    profile = DealerProfile.objects.get(
-        admin_user=request.user
-    )
+    profile = request.dealer_profile
 
     dispatch = get_object_or_404(
         VehicleDispatch,
@@ -3702,12 +2755,10 @@ def vehicle_dispatch_detail(request, pk):
     )
 
 
-@login_required
+@dealer_required('VEHICLE', 'can_add')
 def vehicle_trip_create(request, dispatch_id):
 
-    profile = DealerProfile.objects.get(
-        admin_user=request.user
-    )
+    profile = request.dealer_profile
 
     dispatch = get_object_or_404(
         VehicleDispatch,
@@ -3722,50 +2773,7 @@ def vehicle_trip_create(request, dispatch_id):
 
     if request.method == "POST":
 
-        trip = VehicleTrip.objects.create(
-            dispatch=dispatch,
-            trip_no=dispatch.trips.count() + 1
-        )
-
-        for stock in stocks:
-
-            qty = Decimal(
-                request.POST.get(
-                    f"qty_{stock.product.id}",
-                    0
-                ) or 0
-            )
-
-            if qty <= 0:
-                continue
-
-            if qty > stock.quantity:
-
-                trip.delete()
-
-                return render(
-                    request,
-                    "dealer_portal/vehicle_trip_create.html",
-                    {
-                        "dispatch": dispatch,
-                        "stocks": stocks,
-                        "error": f"Not enough stock for {stock.product.name}"
-                    }
-                )
-
-            VehicleTripItem.objects.create(
-                trip=trip,
-                product=stock.product,
-                dispatch_qty=qty
-            )
-
-            stock.quantity -= qty
-            stock.save()
-
-        return redirect(
-            "vehicle_dispatch_detail",
-            dispatch.id
-        )
+        return _create_vehicle_trip(request, dispatch, stocks)
 
     return render(
         request,
@@ -3777,23 +2785,78 @@ def vehicle_trip_create(request, dispatch_id):
     )
 
 
+@atomic_view
+def _create_vehicle_trip(request, dispatch, stocks):
+    """Body of vehicle_trip_create; runs inside one transaction."""
+
+    trip = VehicleTrip.objects.create(
+        dispatch=dispatch,
+        trip_no=dispatch.trips.count() + 1
+    )
+
+    for stock in stocks:
+
+        qty = Decimal(
+            request.POST.get(
+                f"qty_{stock.product.id}",
+                0
+            ) or 0
+        )
+
+        if qty <= 0:
+            continue
+
+        if qty > stock.quantity:
+
+            raise RollbackAndRender(
+                "dealer_portal/vehicle_trip_create.html",
+                {
+                    "dispatch": dispatch,
+                    "stocks": stocks,
+                    "error": f"Not enough stock for {stock.product.name}"
+                }
+            )
+
+        VehicleTripItem.objects.create(
+            trip=trip,
+            product=stock.product,
+            dispatch_qty=qty
+        )
+
+        try:
+
+            change_dealer_stock(
+                dispatch.dealer,
+                stock.product,
+                -qty
+            )
+
+        except InsufficientStock as e:
+
+            raise RollbackAndRender(
+                "dealer_portal/vehicle_trip_create.html",
+                {
+                    "dispatch": dispatch,
+                    "stocks": stocks,
+                    "error": str(e)
+                }
+            )
+
+    return redirect(
+        "vehicle_dispatch_detail",
+        dispatch.id
+    )
 
 
-
-
-
-
-@login_required
+@dealer_required('VEHICLE', 'can_edit')
+@atomic_view
 def vehicle_trip_close(request, trip_id):
 
     # =====================================================
     # DEALER PROFILE
     # =====================================================
 
-    profile = get_object_or_404(
-        DealerProfile,
-        admin_user=request.user
-    )
+    profile = request.dealer_profile
 
     dealer = profile.dealer
 
@@ -3843,6 +2906,21 @@ def vehicle_trip_close(request, trip_id):
         # Everything inside this block succeeds together.
         # If anything fails, nothing is saved.
         with transaction.atomic():
+
+            # Claim the trip first so a double submit can't
+            # record the sales / returned stock twice.
+            claimed = VehicleTrip.objects.filter(
+                pk=trip.pk,
+                is_closed=False
+            ).update(
+                is_closed=True
+            )
+
+            if not claimed:
+                return redirect(
+                    "vehicle_trip_detail",
+                    trip.id
+                )
 
             validated_sales = []
 
@@ -3894,8 +2972,7 @@ def vehicle_trip_close(request, trip_id):
 
                     except Exception:
 
-                        return render(
-                            request,
+                        raise RollbackAndRender(
                             "dealer_portal/vehicle_trip_close.html",
                             {
                                 "trip": trip,
@@ -3924,8 +3001,7 @@ def vehicle_trip_close(request, trip_id):
 
                     except Exception:
 
-                        return render(
-                            request,
+                        raise RollbackAndRender(
                             "dealer_portal/vehicle_trip_close.html",
                             {
                                 "trip": trip,
@@ -3954,8 +3030,7 @@ def vehicle_trip_close(request, trip_id):
 
                     except Exception:
 
-                        return render(
-                            request,
+                        raise RollbackAndRender(
                             "dealer_portal/vehicle_trip_close.html",
                             {
                                 "trip": trip,
@@ -3986,8 +3061,7 @@ def vehicle_trip_close(request, trip_id):
                         "CREDIT"
                     ]:
 
-                        return render(
-                            request,
+                        raise RollbackAndRender(
                             "dealer_portal/vehicle_trip_close.html",
                             {
                                 "trip": trip,
@@ -4005,8 +3079,7 @@ def vehicle_trip_close(request, trip_id):
 
                     if qty < 0 or bonus < 0 or rate < 0:
 
-                        return render(
-                            request,
+                        raise RollbackAndRender(
                             "dealer_portal/vehicle_trip_close.html",
                             {
                                 "trip": trip,
@@ -4034,8 +3107,7 @@ def vehicle_trip_close(request, trip_id):
                         or not sale_customers[i]
                     ):
 
-                        return render(
-                            request,
+                        raise RollbackAndRender(
                             "dealer_portal/vehicle_trip_close.html",
                             {
                                 "trip": trip,
@@ -4120,8 +3192,7 @@ def vehicle_trip_close(request, trip_id):
 
                 except Exception:
 
-                    return render(
-                        request,
+                    raise RollbackAndRender(
                         "dealer_portal/vehicle_trip_close.html",
                         {
                             "trip": trip,
@@ -4144,8 +3215,7 @@ def vehicle_trip_close(request, trip_id):
                     or sponsor < 0
                 ):
 
-                    return render(
-                        request,
+                    raise RollbackAndRender(
                         "dealer_portal/vehicle_trip_close.html",
                         {
                             "trip": trip,
@@ -4176,8 +3246,7 @@ def vehicle_trip_close(request, trip_id):
 
                 if total_accounted != item.dispatch_qty:
 
-                    return render(
-                        request,
+                    raise RollbackAndRender(
                         "dealer_portal/vehicle_trip_close.html",
                         {
                             "trip": trip,
@@ -4273,69 +3342,19 @@ def vehicle_trip_close(request, trip_id):
             # =====================================================
             # CUSTOMER LEDGER
             # =====================================================
-
-            # CASH     -> no debit
-            # FONEPAY  -> no debit
-            # CREDIT   -> debit
             #
-            # Bonus is added only once to the combined ledger entry.
+            # Every sale to a customer appears in their ledger,
+            # whatever the payment mode:
+            #
+            #   SALE     debit  = everything they bought on this trip
+            #   PAYMENT  credit = the part paid in cash
+            #   PAYMENT  credit = the part paid by Fonepay
+            #
+            # So the balance only goes up by the CREDIT part, but cash
+            # and Fonepay sales are still visible. Bonus is recorded once
+            # on the sale entry.
 
-            customer_ledger_data = {}
-
-            for sale_data in validated_sales:
-
-                customer = sale_data["customer"]
-                payment_mode = sale_data["payment_mode"]
-                amount = sale_data["amount"]
-                bonus = sale_data["bonus_quantity"]
-
-                customer_id = customer.id
-
-                if customer_id not in customer_ledger_data:
-
-                    customer_ledger_data[customer_id] = {
-                        "customer": customer,
-                        "credit_amount": Decimal("0"),
-                        "bonus_quantity": Decimal("0"),
-                    }
-
-                # Only CREDIT becomes customer debt.
-                if payment_mode == "CREDIT":
-
-                    customer_ledger_data[
-                        customer_id
-                    ]["credit_amount"] += amount
-
-                # All bonus quantities are combined.
-                customer_ledger_data[
-                    customer_id
-                ]["bonus_quantity"] += bonus
-
-            # =====================================================
-            # CREATE ONE LEDGER ENTRY PER CUSTOMER
-            # =====================================================
-
-            for data in customer_ledger_data.values():
-
-                customer = data["customer"]
-                credit_amount = data["credit_amount"]
-                bonus_quantity = data["bonus_quantity"]
-
-                # Create ledger if there is either:
-                # - credit debt
-                # - bonus quantity
-
-                if (
-                    credit_amount > 0
-                    or bonus_quantity > 0
-                ):
-
-                    add_customer_ledger(
-                        customer=customer,
-                        entry_type="VEHICLE_SALE",
-                        debit=credit_amount,
-                        bonus_quantity=bonus_quantity
-                    )
+            record_trip_customer_ledger(trip, validated_sales)
 
             # =====================================================
             # UPDATE TRIP ITEMS
@@ -4361,16 +3380,11 @@ def vehicle_trip_close(request, trip_id):
 
                 if data["return_qty"] > 0:
 
-                    stock, created = DealerStock.objects.get_or_create(
-                        dealer=dealer,
-                        product=item.product,
-                        defaults={
-                            "quantity": Decimal("0")
-                        }
+                    change_dealer_stock(
+                        dealer,
+                        item.product,
+                        data["return_qty"]
                     )
-
-                    stock.quantity += data["return_qty"]
-                    stock.save()
 
                 # =================================================
                 # SPONSOR HISTORY
@@ -4414,8 +3428,7 @@ def vehicle_trip_close(request, trip_id):
                 == len(expense_amounts)
             ):
 
-                return render(
-                    request,
+                raise RollbackAndRender(
                     "dealer_portal/vehicle_trip_close.html",
                     {
                         "trip": trip,
@@ -4464,8 +3477,7 @@ def vehicle_trip_close(request, trip_id):
 
                 except Exception:
 
-                    return render(
-                        request,
+                    raise RollbackAndRender(
                         "dealer_portal/vehicle_trip_close.html",
                         {
                             "trip": trip,
@@ -4480,8 +3492,7 @@ def vehicle_trip_close(request, trip_id):
 
                 if amount < 0:
 
-                    return render(
-                        request,
+                    raise RollbackAndRender(
                         "dealer_portal/vehicle_trip_close.html",
                         {
                             "trip": trip,
@@ -4525,8 +3536,7 @@ def vehicle_trip_close(request, trip_id):
 
                 if category not in allowed_categories:
 
-                    return render(
-                        request,
+                    raise RollbackAndRender(
                         "dealer_portal/vehicle_trip_close.html",
                         {
                             "trip": trip,
@@ -4619,12 +3629,10 @@ def vehicle_trip_close(request, trip_id):
     )
 
 
-@login_required
+@dealer_required('SPONSOR', 'can_view')
 def sponsor_list(request):
 
-    profile = DealerProfile.objects.get(
-        admin_user=request.user
-    )
+    profile = request.dealer_profile
 
     sponsors = (
         DealerSponsor.objects
@@ -4672,72 +3680,141 @@ def sponsor_list(request):
     )
 
 
-@login_required
-def sponsor_create(request):
+def _dealer_sponsor_form_view(request, sponsor=None):
+    """Create or edit a sponsor the dealer gives from their own stock.
 
-    profile = DealerProfile.objects.get(
-        admin_user=request.user
+    Editing first puts the old quantity back, then takes the new one,
+    so only the difference really moves."""
+
+    dealer = request.dealer
+
+    form = DealerSponsorForm(
+        request.POST or None,
+        instance=sponsor,
+        dealer=dealer,
     )
 
-    dealer = profile.dealer
+    context = {
+        "form": form,
+        "title": "Edit Sponsor" if sponsor else "Give Sponsor",
+        "sponsor": sponsor,
+    }
 
-    if request.method == "POST":
+    if request.method == "POST" and form.is_valid():
 
-        form = DealerSponsorForm(request.POST)
+        old = None
 
-        if form.is_valid():
-
-            sponsor = form.save(commit=False)
-
-            sponsor.dealer = dealer
-
-            sponsor.source = "DEALER"
-
-            stock = DealerStock.objects.get(
-                dealer=dealer,
-                product=sponsor.product
+        if sponsor is not None:
+            old = (
+                DealerSponsor.objects
+                .filter(pk=sponsor.pk)
+                .values_list("product_id", "quantity")
+                .first()
             )
 
-            if stock.quantity < sponsor.quantity:
+        item = form.save(commit=False)
+        item.dealer = dealer
+        item.source = "DEALER"
 
-                return render(
-                    request,
-                    "dealer_portal/sponsor_create.html",
-                    {
-                        "form": form,
-                        "error": "Insufficient Stock"
-                    }
+        try:
+
+            with transaction.atomic():
+
+                if old:
+                    change_dealer_stock(
+                        dealer,
+                        Product.objects.get(pk=old[0]),
+                        old[1],
+                    )
+
+                change_dealer_stock(
+                    dealer,
+                    item.product,
+                    -item.quantity
                 )
 
-            stock.quantity -= sponsor.quantity
+                item.save()
 
-            stock.save()
+        except InsufficientStock as e:
 
-            sponsor.save()
+            context["error"] = str(e)
 
-            return redirect(
-                "sponsor_list"
+            return render(
+                request,
+                "dealer_portal/sponsor_create.html",
+                context
             )
 
-    else:
+        messages.success(
+            request,
+            f"Sponsor saved: {item.quantity} of {item.product.name}."
+        )
 
-        form = DealerSponsorForm()
+        return redirect("sponsor_list")
 
     return render(
         request,
         "dealer_portal/sponsor_create.html",
-        {
-            "form": form
-        }
+        context
     )
 
 
-@login_required
+@dealer_required('SPONSOR', 'can_add')
+def sponsor_create(request):
+
+    return _dealer_sponsor_form_view(request)
+
+
+@dealer_required('SPONSOR', 'can_edit')
+def sponsor_edit(request, pk):
+
+    sponsor = get_object_or_404(
+        DealerSponsor,
+        pk=pk,
+        dealer=request.dealer,
+        source="DEALER",
+    )
+
+    return _dealer_sponsor_form_view(request, sponsor)
+
+
+@require_POST
+@dealer_required('SPONSOR', 'can_delete')
+def sponsor_delete(request, pk):
+    """Delete a sponsor given from the portal and put the goods back in
+    the dealer's stock. Vehicle-trip sponsors belong to the trip and are
+    not deleted here."""
+
+    sponsor = get_object_or_404(
+        DealerSponsor,
+        pk=pk,
+        dealer=request.dealer,
+        source="DEALER",
+    )
+
+    with transaction.atomic():
+
+        change_dealer_stock(
+            request.dealer,
+            sponsor.product,
+            sponsor.quantity
+        )
+
+        sponsor.delete()
+
+    messages.success(
+        request,
+        f"Sponsor deleted; {sponsor.quantity} of {sponsor.product.name} "
+        f"is back in your stock."
+    )
+
+    return redirect("sponsor_list")
+
+
+@dealer_required('REPORT', 'can_view')
 def dealer_sales_report(request):
 
-    profile = DealerProfile.objects.get(
-        admin_user=request.user
-    )
+    profile = request.dealer_profile
 
     sales = (
         DealerSale.objects
@@ -4824,12 +3901,10 @@ def dealer_sales_report(request):
         }
     )
 
-@login_required
+@dealer_required('STOCK', 'can_view')
 def dealer_stock_report(request):
 
-    profile = DealerProfile.objects.get(
-        admin_user=request.user
-    )
+    profile = request.dealer_profile
 
     stocks = (
         DealerStock.objects
@@ -4875,57 +3950,53 @@ def dealer_stock_report(request):
         }
     )
 
-@login_required
+@dealer_required('COMPANY_ACCOUNT', 'can_add')
 def company_payment_create(request):
 
-    profile = get_object_or_404(
-        DealerProfile,
-        admin_user=request.user
-    )
+    profile = request.dealer_profile
 
     dealer = profile.dealer
 
-    form = CompanyPaymentForm(
+    form = DealerPortalPaymentForm(
         request.POST or None
     )
 
-    if request.method == 'POST':
+    if request.method == 'POST' and form.is_valid():
 
-        if form.is_valid():
+        payment = form.save(commit=False)
+        payment.dealer = dealer
+        payment.created_by = request.user
+        payment.source = 'DEALER'
+        payment.status = 'PENDING'
+        payment.save()
 
-            payment = form.save(
-                commit=False
-            )
+        notify_company(
+            kind='DEALER_PAYMENT',
+            module='PAYMENT',
+            title=(
+                f'{dealer.name} says they paid Rs. {payment.amount:.2f} '
+                '- please confirm'
+            ),
+            message=(
+                f'Date: {payment.payment_date}\n'
+                f'Mode: {payment.get_payment_mode_display()}\n'
+                f'Reference: {payment.reference_no or "-"}\n'
+                f'Remarks: {payment.remarks or "-"}'
+            ),
+            url=reverse('dealer_payment_list') + '?status=PENDING',
+            dealer=dealer,
+            needs_attention=True,
+        )
 
-            payment.dealer = dealer
-            payment.created_by = request.user
+        messages.success(
+            request,
+            f'Payment of Rs. {payment.amount} sent to the company for '
+            f'confirmation. It will reduce your balance once confirmed.'
+        )
 
-            with transaction.atomic():
-
-                payment.save()
-
-                # Create CREDIT in company ledger
-                DealerCompanyLedger.objects.create(
-                    dealer=dealer,
-                    transaction_date=payment.payment_date,
-                    transaction_type='PAYMENT',
-                    payment=payment,
-                    debit=Decimal('0'),
-                    credit=payment.amount,
-                    remarks=(
-                        payment.remarks
-                        or f'Payment to company - {payment.reference_no or ""}'
-                    )
-                )
-
-            messages.success(
-                request,
-                'Company payment recorded successfully.'
-            )
-
-            return redirect(
-                'company_ledger'
-            )
+        return redirect(
+            'company_ledger'
+        )
 
     return render(
         request,
@@ -4937,240 +4008,48 @@ def company_payment_create(request):
     )
 
 
-from decimal import Decimal
-from django.core.paginator import Paginator
-from django.db.models import Sum
-from django.shortcuts import get_object_or_404, render
-from django.contrib.auth.decorators import login_required
-from django.utils import timezone
-from datetime import timedelta
-
-
-@login_required
+@dealer_required('COMPANY_ACCOUNT', 'can_view')
 def company_ledger(request):
-    profile = get_object_or_404(
-        DealerProfile,
-        admin_user=request.user
-    )
-    dealer = profile.dealer
 
-    # =====================================================
-    # BASE LEDGER QUERY
-    # =====================================================
+    dealer = request.dealer
 
-    all_ledger_entries = list(
-        DealerCompanyLedger.objects
-        .filter(dealer=dealer)
-        .select_related('dispatch', 'payment')
-        .order_by('transaction_date', 'id')
+    fy, date_from, date_to = report_period(request)
+
+    opening, rows, totals = dealer_ledger_service.dealer_ledger(
+        dealer, date_from, date_to
     )
 
-    # =====================================================
-    # RUNNING BALANCE
-    # =====================================================
-
-    running_balance = Decimal('0')
-
-    for entry in all_ledger_entries:
-        running_balance += (entry.debit - entry.credit)
-        entry.running_balance = running_balance
-
-    # =====================================================
-    # TOTALS
-    # =====================================================
-
-    total_debit = (
-        DealerCompanyLedger.objects
-        .filter(dealer=dealer)
-        .aggregate(total=Sum('debit'))['total']
-        or Decimal('0')
+    # The dealer's own payments that are waiting or were rejected, so
+    # they can see why their balance hasn't changed.
+    unconfirmed = list(
+        DealerPayment.objects
+        .filter(dealer=dealer, status__in=('PENDING', 'REJECTED'))
+        .order_by('-payment_date', '-id')[:20]
     )
-
-    total_credit = (
-        DealerCompanyLedger.objects
-        .filter(dealer=dealer)
-        .aggregate(total=Sum('credit'))['total']
-        or Decimal('0')
-    )
-
-    outstanding = total_debit - total_credit
-
-    # =====================================================
-    # SEARCH
-    # =====================================================
-
-    search = request.GET.get('search', '').strip()
-
-    if search:
-        search_lower = search.lower()
-
-        filtered_entries = []
-
-        for entry in all_ledger_entries:
-
-            reference = ''
-
-            if entry.transaction_type == 'DISPATCH' and entry.dispatch:
-                reference = str(entry.dispatch.dispatch_no or '')
-
-            elif entry.transaction_type == 'PAYMENT' and entry.payment:
-                reference = str(
-                    entry.payment.reference_no or 'Payment'
-                )
-
-            payment_method = ''
-
-            if entry.payment:
-                payment_method = str(
-                    entry.payment.get_payment_method_display() or ''
-                )
-
-            particular = ''
-
-            if entry.transaction_type == 'DISPATCH':
-                particular = 'Company Dispatch'
-
-            elif entry.transaction_type == 'PAYMENT':
-                particular = 'Payment to Company'
-
-            elif entry.transaction_type == 'ADJUSTMENT':
-                particular = 'Adjustment'
-
-            else:
-                particular = str(entry.transaction_type or '')
-
-            searchable_text = ' '.join([
-                reference,
-                particular,
-                payment_method,
-                str(entry.transaction_type or ''),
-            ]).lower()
-
-            if search_lower in searchable_text:
-                filtered_entries.append(entry)
-
-        all_ledger_entries = filtered_entries
-
-    # =====================================================
-    # DATE FILTER
-    # =====================================================
-
-    period = request.GET.get('period', '').strip()
-
-    today = timezone.localdate()
-
-    if period == 'week':
-
-        # Monday of current week
-        start_date = today - timedelta(days=today.weekday())
-
-        all_ledger_entries = [
-            entry for entry in all_ledger_entries
-            if entry.transaction_date >= start_date
-            and entry.transaction_date <= today
-        ]
-
-    elif period == 'month':
-
-        # First day of current month
-        start_date = today.replace(day=1)
-
-        all_ledger_entries = [
-            entry for entry in all_ledger_entries
-            if entry.transaction_date >= start_date
-            and entry.transaction_date <= today
-        ]
-
-    elif period == 'year':
-
-        # First day of current year
-        start_date = today.replace(month=1, day=1)
-
-        all_ledger_entries = [
-            entry for entry in all_ledger_entries
-            if entry.transaction_date >= start_date
-            and entry.transaction_date <= today
-        ]
-
-    # =====================================================
-    # CUSTOM DATE RANGE
-    # =====================================================
-
-    date_from = request.GET.get('date_from', '').strip()
-    date_to = request.GET.get('date_to', '').strip()
-
-    if date_from:
-        all_ledger_entries = [
-            entry for entry in all_ledger_entries
-            if entry.transaction_date.isoformat() >= date_from
-        ]
-
-    if date_to:
-        all_ledger_entries = [
-            entry for entry in all_ledger_entries
-            if entry.transaction_date.isoformat() <= date_to
-        ]
-
-    # =====================================================
-    # PAGINATION
-    # =====================================================
-
-    paginator = Paginator(all_ledger_entries, 15)
-
-    page_number = request.GET.get('page')
-
-    ledger_entries = paginator.get_page(page_number)
-
-    # =====================================================
-    # KEEP FILTERS WHEN CHANGING PAGE
-    # =====================================================
-
-    query_params = request.GET.copy()
-
-    if 'page' in query_params:
-        del query_params['page']
-
-    filter_query = query_params.urlencode()
-
-    # =====================================================
-    # CONTEXT
-    # =====================================================
 
     return render(
         request,
         'dealer_portal/company_ledger.html',
         {
             'dealer': dealer,
-            'ledger_entries': ledger_entries,
-
-            'total_debit': total_debit,
-            'total_credit': total_credit,
-            'outstanding': outstanding,
-
-            # Filters
-            'search': search,
-            'period': period,
-            'date_from': date_from,
-            'date_to': date_to,
-
-            # Pagination
-            'paginator': paginator,
-            'filter_query': filter_query,
+            'opening': opening,
+            'rows': rows,
+            'totals': totals,
+            'period': (date_from, date_to),
+            'unconfirmed': unconfirmed,
+            'outstanding': dealer_ledger_service.dealer_balance(dealer),
         }
     )
 
 
-@login_required
+@dealer_required('REPORT', 'can_view')
 def dealer_overall_report(request):
 
     # ==========================================================
     # GET DEALER
     # ==========================================================
 
-    profile = get_object_or_404(
-        DealerProfile,
-        admin_user=request.user
-    )
+    profile = request.dealer_profile
 
     dealer = profile.dealer
 
@@ -5298,8 +4177,9 @@ def dealer_overall_report(request):
     # COMPANY PAYMENTS
     # ==========================================================
 
-    company_payments_qs = CompanyPayment.objects.filter(
-        dealer=dealer,
+    company_payments_qs = dealer_ledger_service.confirmed_payments(
+        dealer
+    ).filter(
         payment_date__range=[from_date, to_date]
     )
 
@@ -5313,30 +4193,10 @@ def dealer_overall_report(request):
     company_payment_count = company_payments_qs.count()
 
     # ==========================================================
-    # COMPANY ACCOUNT
-    #
-    # Current company payable is calculated from the full ledger.
+    # COMPANY ACCOUNT - current balance from the shared ledger.
     # ==========================================================
 
-    company_ledger = DealerCompanyLedger.objects.filter(
-        dealer=dealer
-    )
-
-    company_debit = (
-        company_ledger.aggregate(
-            total=Sum("debit")
-        )["total"]
-        or Decimal("0")
-    )
-
-    company_credit = (
-        company_ledger.aggregate(
-            total=Sum("credit")
-        )["total"]
-        or Decimal("0")
-    )
-
-    company_payable = company_debit - company_credit
+    company_payable = dealer_ledger_service.dealer_balance(dealer)
 
     # ==========================================================
     # COMPANY DISPATCHES
@@ -5492,7 +4352,7 @@ def dealer_overall_report(request):
     # ==========================================================
 
     recent_company_payments = (
-        CompanyPayment.objects.filter(
+        DealerPayment.objects.filter(
             dealer=dealer
         )
         .order_by("-payment_date", "-id")[:10]
@@ -5542,8 +4402,6 @@ def dealer_overall_report(request):
         "paid_to_company": paid_to_company,
         "company_payment_count": company_payment_count,
 
-        "company_debit": company_debit,
-        "company_credit": company_credit,
         "company_payable": company_payable,
 
         # Dispatch
@@ -5580,3 +4438,44 @@ def dealer_overall_report(request):
         "dealer_portal/overall_report.html",
         context
     )
+
+
+# =====================================================
+# DAILY REPORT
+# =====================================================
+
+@dealer_required('REPORT', 'can_view')
+def daily_report(request):
+    """Preview the daily report exactly as it is emailed, for any day,
+    and send it again by hand."""
+
+    from django.template.loader import render_to_string
+    from django.utils.dateparse import parse_date as _parse
+
+    from .models import DailyReportLog
+
+    dealer = request.dealer
+    day = _parse(request.GET.get("date") or request.POST.get("date") or "") or timezone.localdate()
+
+    if request.method == "POST":
+
+        log = send_daily_report(dealer, day, trigger="MANUAL", user=request.user)
+
+        if log.status == "SENT":
+            messages.success(request, f"Report for {day:%d %b %Y} emailed to {', '.join(dealer.report_email_list)}.")
+        elif log.status == "FAILED":
+            messages.error(request, f"Email failed: {log.error}")
+        else:
+            messages.warning(request, "No report emails are set for your dealer. Ask the company to add them.")
+
+        return redirect(f"{reverse('dealer_daily_report')}?date={day:%Y-%m-%d}")
+
+    report = build_daily_report(dealer, day)
+
+    return render(request, "dealer_portal/daily_report.html", {
+        "day": day,
+        "report": report,
+        "email_html": render_to_string("dealer_portal/email/daily_report.html", {"r": report}),
+        "recipients": dealer.report_email_list,
+        "logs": DailyReportLog.objects.filter(dealer=dealer).select_related("sent_by")[:15],
+    })

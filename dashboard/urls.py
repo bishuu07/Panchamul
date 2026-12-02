@@ -47,4 +47,6 @@ path(
     views.super_dealer_statement_report,
     name="super_dealer_statement_report",
 ),
+    path('super/dealer/<int:pk>/open-portal/', views.super_dealer_open_portal, name='super_dealer_open_portal'),
+    path('super/dealer/exit-portal/', views.super_dealer_exit_portal, name='super_dealer_exit_portal'),
 ]

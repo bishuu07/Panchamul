@@ -1,0 +1,59 @@
+{% extends 'dashboard/base.html' %}
+
+{% block content %}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h3 class="mb-0">Branding Partners</h3>
+        <small class="text-muted">Businesses whose branded bottles spin in the "Our Branding Partners" ring on the website.</small>
+    </div>
+    <a href="{% url 'branding:partner_add' %}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Add partner</a>
+</div>
+
+{% for message in messages %}
+    <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags|default:'info' }}{% endif %} py-2">{{ message }}</div>
+{% endfor %}
+
+<div class="table-responsive">
+    <table class="table align-middle bg-white">
+        <thead class="table-light">
+            <tr>
+                <th style="width:80px">Bottle</th>
+                <th>Partner</th>
+                <th class="text-end">Order</th>
+                <th>Website</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for partner in partners %}
+                <tr{% if not partner.is_active %} class="text-muted"{% endif %}>
+                    <td><img src="{{ partner.image.url }}" alt="" style="height:64px;max-width:64px;object-fit:contain"></td>
+                    <td>
+                        <strong>{{ partner.name }}</strong>
+                        {% if partner.website %}<div class="small"><a href="{{ partner.website }}" target="_blank" rel="noopener">{{ partner.website }}</a></div>{% endif %}
+                    </td>
+                    <td class="text-end">{{ partner.display_order }}</td>
+                    <td>{% if partner.is_active %}<span class="badge bg-success">Shown</span>{% else %}<span class="badge bg-secondary">Hidden</span>{% endif %}</td>
+                    <td class="text-end text-nowrap">
+                        <a href="{% url 'branding:partner_edit' partner.pk %}" class="btn btn-outline-primary btn-sm">Edit</a>
+                        <form method="post" action="{% url 'branding:partner_toggle' partner.pk %}" class="d-inline">
+                            {% csrf_token %}
+                            <button class="btn btn-outline-secondary btn-sm">{% if partner.is_active %}Hide{% else %}Show{% endif %}</button>
+                        </form>
+                        <form method="post" action="{% url 'branding:partner_delete' partner.pk %}" class="d-inline" onsubmit="return confirm('Remove this partner?')">
+                            {% csrf_token %}
+                            <button class="btn btn-outline-danger btn-sm">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="5" class="text-center text-muted py-4">
+                    No partners yet. <a href="{% url 'branding:partner_add' %}">Add the first one</a> – the section stays hidden on the website until you do.
+                </td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% endblock %}

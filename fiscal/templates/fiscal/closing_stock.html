@@ -1,0 +1,36 @@
+{% extends 'dashboard/base.html' %}
+
+{% block content %}
+
+<div class="card-box">
+
+    <div class="d-flex justify-content-between align-items-center">
+        <h3 class="mb-0">Closing Stock &middot; FY {{ fy.name }}</h3>
+        <div>
+            <button onclick="window.print()" class="btn btn-outline-secondary btn-sm"><i class="bi bi-printer"></i> Print</button>
+            <a href="{% url 'fiscal:year_list' %}" class="btn btn-secondary btn-sm">Back</a>
+        </div>
+    </div>
+    <p class="text-muted small">
+        Stock on {{ fy.end_date }}, recorded when the year was closed ({{ fy.closed_at|date:"Y-m-d H:i" }}).
+        This is the opening stock of the next fiscal year.
+    </p>
+
+    {% regroup rows by get_item_type_display as groups %}
+    {% for group in groups %}
+    <h5 class="mt-3">{{ group.grouper }}</h5>
+    <table class="table table-sm table-bordered">
+        <thead class="table-light"><tr>{% if group.list.0.dealer_name %}<th>Dealer</th>{% endif %}<th>Item</th><th>Unit</th><th class="text-end">Quantity</th></tr></thead>
+        <tbody>
+        {% for r in group.list %}
+        <tr>{% if group.list.0.dealer_name %}<td>{{ r.dealer_name }}</td>{% endif %}<td>{{ r.item_name }}</td><td>{{ r.unit }}</td><td class="text-end">{{ r.quantity }}</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% empty %}
+    <p class="text-muted">No closing stock recorded.</p>
+    {% endfor %}
+
+</div>
+
+{% endblock %}

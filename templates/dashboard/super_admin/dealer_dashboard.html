@@ -1,365 +1,234 @@
-#super admin le herni dealer ko dashboard
-
 {% extends 'dashboard/base.html' %}
+{% load humanize %}
 
 {% block content %}
 
-<h2>{{ dealer.name }} Dashboard</h2>
-
-<hr>
-
-<div class="row">
-
-    <div class="col-md-3">
-        <div class="card-box text-center">
-            <h5>Outstanding</h5>
-            <h3>Rs. {{ outstanding }}</h3>
-        </div>
-    </div>
-
-    <div class="col-md-3">
-        <div class="card-box text-center">
-            <h5>Dealer Sales</h5>
-            <h3>Rs. {{ dealer_sales }}</h3>
-        </div>
-    </div>
-
-    <div class="col-md-3">
-        <div class="card-box text-center">
-            <h5>Vehicle Sales</h5>
-            <h3>Rs. {{ vehicle_sales }}</h3>
-        </div>
-    </div>
-
-    <div class="col-md-3">
-        <div class="card-box text-center">
-            <h5>Total Sales</h5>
-            <h3>Rs. {{ total_sales }}</h3>
-        </div>
-    </div>
-
-</div>
-
-<br>
-
-<div class="row">
-
-    <div class="col-md-3">
-        <div class="card-box text-center">
-            <h5>Current Stock Value</h5>
-            <h3>Rs. {{ stock_value }}</h3>
-        </div>
-    </div>
-
-    <div class="col-md-3">
-        <div class="card-box text-center">
-            <h5>Total Dispatches</h5>
-            <h3>{{ dispatches.count }}</h3>
-        </div>
-    </div>
-
-    <div class="col-md-3">
-        <div class="card-box text-center">
-            <h5>Stock Products</h5>
-            <h3>{{ stocks.count }}</h3>
-        </div>
-    </div>
-
-</div>
-
-<hr>
-
-<div class="row">
-
-    <div class="col-md-6">
-
-        <div class="card-box">
-
-            <h4>Dealer Information</h4>
-
-            <table class="table table-bordered">
-
-                <tr>
-                    <th>Name</th>
-                    <td>{{ dealer.name }}</td>
-                </tr>
-
-                <tr>
-                    <th>Phone</th>
-                    <td>{{ dealer.phone }}</td>
-                </tr>
-
-                <tr>
-                    <th>Email</th>
-                    <td>{{ dealer.email }}</td>
-                </tr>
-
-                <tr>
-                    <th>Address</th>
-                    <td>{{ dealer.address }}</td>
-                </tr>
-
-            </table>
-
-        </div>
-
-    </div>
-
-    <div class="col-md-6">
-
-        <div class="card-box">
-
-            <h4>Quick Summary</h4>
-
-            <table class="table table-bordered">
-
-                <tr>
-                    <th>Total Dispatches</th>
-                    <td>{{ dispatches.count }}</td>
-                </tr>
-
-                <tr>
-                    <th>Total Products in Stock</th>
-                    <td>{{ stocks.count }}</td>
-                </tr>
-
-                <tr>
-                    <th>Outstanding</th>
-                    <td>Rs. {{ outstanding }}</td>
-                </tr>
-
-                <tr>
-                    <th>Total Sales</th>
-                    <td>Rs. {{ total_sales }}</td>
-                </tr>
-
-            </table>
-
-        </div>
-
-    </div>
-
-</div>
-
-<hr>
+<style>
+    .kpi { border: 1px solid #e5edee; border-radius: 10px; padding: 12px 14px; background: #fff; height: 100%; }
+    .kpi small { color: #6c757d; display: block; }
+    .kpi strong { font-size: 1.15rem; }
+    .kpi .sub { font-size: .78rem; color: #6c757d; }
+</style>
 
 <div class="card-box">
 
-    <h4>Current Stock</h4>
-
-    <table class="table table-bordered">
-
-        <thead>
-
-            <tr>
-
-                <th>Product</th>
-
-                <th>Quantity</th>
-
-            </tr>
-
-        </thead>
-
-        <tbody>
-
-        {% for stock in stocks %}
-
-            <tr>
-
-                <td>{{ stock.product.name }}</td>
-
-                <td>{{ stock.quantity }}</td>
-
-            </tr>
-
-        {% empty %}
-
-            <tr>
-
-                <td colspan="2">
-
-                    No Stock Available
-
-                </td>
-
-            </tr>
-
-        {% endfor %}
-
-        </tbody>
-
-    </table>
-
-</div>
-
-<hr>
-
-<div class="card-box">
-
-    <h4>Vehicle Dispatch History</h4>
-
-    <table class="table table-bordered">
-
-        <thead>
-
-            <tr>
-
-                <th>Dispatch No</th>
-
-                <th>Date</th>
-
-                <th>Vehicle</th>
-
-                <th>Status</th>
-
-            </tr>
-
-        </thead>
-
-        <tbody>
-
-        {% for dispatch in dispatches %}
-
-            <tr>
-
-                <td>{{ dispatch.dispatch_no }}</td>
-
-                <td>{{ dispatch.dispatch_date }}</td>
-
-                <td>{{ dispatch.vehicle.vehicle_no }}</td>
-
-                <td>{{ dispatch.status }}</td>
-
-            </tr>
-
-        {% empty %}
-
-            <tr>
-
-                <td colspan="4">
-
-                    No Dispatch Found
-
-                </td>
-
-            </tr>
-
-        {% endfor %}
-
-        </tbody>
-
-    </table>
-
-</div>
-
-<hr>
-
-<div class="card-box">
-
-    <div class="d-flex justify-content-between align-items-center mb-3">
-
-        <h4>Ledger History</h4>
-
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
         <div>
+            <h3 class="mb-0">{{ dealer.name }}
+                {% if not dealer.is_active %}<span class="badge bg-secondary">Inactive</span>{% endif %}
+            </h3>
+            <small class="text-muted">
+                {{ dealer.address }} · {{ dealer.phone }}{% if dealer.email %} · {{ dealer.email }}{% endif %}
+                · Admin login: {% if profile %}{{ profile.admin_user.username }}{% else %}<span class="text-danger">none</span>{% endif %}
+            </small>
+        </div>
+        <div class="d-flex flex-wrap gap-1">
+            <form method="post" action="{% url 'super_dealer_open_portal' dealer.pk %}">
+                {% csrf_token %}
+                <button class="btn btn-primary btn-sm"><i class="bi bi-box-arrow-in-right"></i> Open dealer portal (read-only)</button>
+            </form>
+            <a href="{% url 'dealer_ledger' dealer.pk %}" class="btn btn-outline-primary btn-sm">Company Ledger</a>
+            <a href="{% url 'super_dealer_statement' dealer.pk %}" class="btn btn-outline-secondary btn-sm">Statement</a>
+            <a href="{% url 'super_dashboard' %}" class="btn btn-secondary btn-sm">Back</a>
+        </div>
+    </div>
 
-            <a href="{% url 'super_dealer_statement' dealer.id %}"
-               class="btn btn-success">
+    <hr>
 
-                <i class="fas fa-file-invoice"></i>
-                Dealer Statement
+    {% include 'partials/period_filter.html' %}
 
-            </a>
+    <div class="row g-2 mb-3">
+        <div class="col-6 col-lg-3"><div class="kpi border-danger">
+            <small>Owes the company</small>
+            <strong class="{% if f.outstanding > 0 %}text-danger{% endif %}">Rs. {{ f.outstanding|floatformat:2|intcomma }}</strong>
+            {% if f.pending_payments %}<div class="sub text-warning">Rs. {{ f.pending_payments|floatformat:2|intcomma }} waiting for confirmation</div>{% endif %}
+        </div></div>
+        <div class="col-6 col-lg-3"><div class="kpi">
+            <small>Total sales (period)</small>
+            <strong>Rs. {{ f.total_sales|floatformat:2|intcomma }}</strong>
+        </div></div>
+        <div class="col-6 col-lg-3"><div class="kpi">
+            <small>Counter sales</small>
+            <strong>Rs. {{ f.counter_sales|floatformat:2|intcomma }}</strong>
+            {% if f.counter_returns %}<div class="sub">Rs. {{ f.counter_gross|floatformat:2|intcomma }} less Rs. {{ f.counter_returns|floatformat:2|intcomma }} returns</div>{% endif %}
+        </div></div>
+        <div class="col-6 col-lg-3"><div class="kpi">
+            <small>Vehicle sales</small>
+            <strong>Rs. {{ f.vehicle_sales|floatformat:2|intcomma }}</strong>
+            <div class="sub">Cash {{ f.vehicle_cash|floatformat:0|intcomma }} · Fonepay {{ f.vehicle_fonepay|floatformat:0|intcomma }} · Credit {{ f.vehicle_credit|floatformat:0|intcomma }}</div>
+        </div></div>
+        <div class="col-6 col-lg-3"><div class="kpi">
+            <small>Stock value (today)</small>
+            <strong>Rs. {{ f.stock_value|floatformat:2|intcomma }}</strong>
+            <div class="sub">at the rate the company charged</div>
+        </div></div>
+        <div class="col-6 col-lg-3"><div class="kpi">
+            <small>Customers owe the dealer</small>
+            <strong>Rs. {{ f.customer_due|floatformat:2|intcomma }}</strong>
+            <div class="sub">{{ customer_count }} customers</div>
+        </div></div>
+        <div class="col-6 col-lg-3"><div class="kpi">
+            <small>Dealer expenses (period)</small>
+            <strong>Rs. {{ f.expenses|floatformat:2|intcomma }}</strong>
+            <div class="sub">shop + vehicle trip expenses</div>
+        </div></div>
+        <div class="col-6 col-lg-3"><div class="kpi">
+            <small>Sponsor given (period)</small>
+            <strong>{{ f.sponsor_qty|floatformat:2 }} units</strong>
+            <div class="sub">{{ vehicle_count }} vehicles · {{ staff|length }} staff</div>
+        </div></div>
+    </div>
 
+    {% if pending_payments %}
+    <div class="alert alert-warning py-2">
+        {{ pending_payments|length }} payment(s) entered by the dealer are waiting for your confirmation.
+        <a href="{% url 'dealer_payment_list' %}?dealer={{ dealer.pk }}">Review</a>
+    </div>
+    {% endif %}
+
+    <div class="row g-3">
+
+        <div class="col-lg-6">
+            <h5>Current Stock</h5>
+            <div class="table-responsive">
+            <table class="table table-sm table-bordered align-middle">
+                <thead class="table-light"><tr><th>Product</th><th class="text-end">Qty</th><th class="text-end">Rate</th><th class="text-end">Value</th></tr></thead>
+                <tbody>
+                {% for s in stocks %}
+                <tr>
+                    <td>{{ s.product.name }}</td>
+                    <td class="text-end">{{ s.quantity|floatformat:2 }}</td>
+                    <td class="text-end">{{ s.rate|floatformat:2 }}</td>
+                    <td class="text-end">{{ s.value|floatformat:2|intcomma }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4" class="text-center text-muted">No stock.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <h5>Customers Who Owe Most</h5>
+            <div class="table-responsive">
+            <table class="table table-sm table-bordered align-middle">
+                <thead class="table-light"><tr><th>Customer</th><th>Phone</th><th class="text-end">Owes (Rs.)</th></tr></thead>
+                <tbody>
+                {% for c in top_due %}
+                <tr><td>{{ c.name }}</td><td>{{ c.phone|default:"-" }}</td><td class="text-end">{{ c.balance|floatformat:2|intcomma }}</td></tr>
+                {% empty %}
+                <tr><td colspan="3" class="text-center text-muted">No customer owes anything.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <h5>Company Dispatches (period)</h5>
+            <div class="table-responsive">
+            <table class="table table-sm table-bordered align-middle">
+                <thead class="table-light"><tr><th>No</th><th>Date</th><th>Status</th><th class="text-end">Charged</th></tr></thead>
+                <tbody>
+                {% for d in company_dispatches %}
+                <tr>
+                    <td><a href="{% url 'dispatch_detail' d.pk %}">{{ d.dispatch_no }}</a></td>
+                    <td>{{ d.dispatch_date }}</td>
+                    <td>{{ d.get_status_display }}</td>
+                    <td class="text-end">{% if d.status == 'PENDING' %}<span class="text-muted">not received</span>{% else %}{{ d.charged_amount|floatformat:2|intcomma }}{% endif %}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4" class="text-center text-muted">No dispatches in this period.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <h5>Vehicle Dispatches (period)</h5>
+            <div class="table-responsive">
+            <table class="table table-sm table-bordered align-middle">
+                <thead class="table-light"><tr><th>No</th><th>Date</th><th>Vehicle</th><th>Trips</th><th>Status</th><th class="text-end">Sales</th></tr></thead>
+                <tbody>
+                {% for d in vehicle_dispatches %}
+                <tr>
+                    <td>{{ d.dispatch_no }}</td>
+                    <td>{{ d.dispatch_date }}</td>
+                    <td>{{ d.vehicle.vehicle_no }}</td>
+                    <td>{{ d.trip_count }}</td>
+                    <td>{{ d.status }}</td>
+                    <td class="text-end">{{ d.sales_total|floatformat:2|intcomma }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" class="text-center text-muted">No vehicle dispatches in this period.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <h5>Recent Counter Sales (period)</h5>
+            <div class="table-responsive">
+            <table class="table table-sm table-bordered align-middle">
+                <thead class="table-light"><tr><th>Invoice</th><th>Date</th><th>Customer</th><th class="text-end">Total</th><th class="text-end">Paid</th></tr></thead>
+                <tbody>
+                {% for s in recent_sales %}
+                <tr><td>{{ s.invoice_no }}</td><td>{{ s.sale_date }}</td><td>{{ s.customer.name }}</td>
+                    <td class="text-end">{{ s.total_amount|floatformat:2|intcomma }}</td><td class="text-end">{{ s.paid_amount|floatformat:2|intcomma }}</td></tr>
+                {% empty %}
+                <tr><td colspan="5" class="text-center text-muted">No counter sales in this period.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <h5>Dealer Staff</h5>
+            <div class="table-responsive">
+            <table class="table table-sm table-bordered align-middle">
+                <thead class="table-light"><tr><th>Username</th><th>Name</th><th>Designation</th><th>Login</th></tr></thead>
+                <tbody>
+                {% for s in staff %}
+                <tr><td>{{ s.user.username }}</td><td>{{ s.user.get_full_name|default:"-" }}</td><td>{{ s.designation|default:"-" }}</td>
+                    <td>{% if s.user.is_active %}<span class="badge bg-success">Active</span>{% else %}<span class="badge bg-secondary">Disabled</span>{% endif %}</td></tr>
+                {% empty %}
+                <tr><td colspan="4" class="text-center text-muted">No staff.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            </div>
         </div>
 
     </div>
 
-    <table class="table table-bordered table-striped">
-
-        <thead>
-
-            <tr>
-
-                <th width="18%">Date</th>
-
-                <th width="30%">Reference</th>
-
-                <th width="15%">Debit</th>
-
-                <th width="15%">Credit</th>
-
-                <th width="22%">Balance</th>
-
-            </tr>
-
+    <h5 class="mt-3">Ledger with the Company (period)</h5>
+    <div class="table-responsive">
+    <table class="table table-sm table-bordered align-middle">
+        <thead class="table-light">
+            <tr><th>Date</th><th>Type</th><th>Reference</th><th class="text-end">Debit</th><th class="text-end">Credit</th><th class="text-end">Balance</th></tr>
         </thead>
-
         <tbody>
-
         {% for row in ledgers %}
-
             <tr>
-
-                <td>
-
-                    {{ row.created_at|date:"Y-m-d H:i" }}
-
-                </td>
-
-                <td>
-
-                    {{ row.reference|default:"-" }}
-
-                </td>
-
-                <td>
-
-                    Rs. {{ row.debit }}
-
-                </td>
-
-                <td>
-
-                    Rs. {{ row.credit }}
-
-                </td>
-
-                <td>
-
-                    Rs. {{ row.balance }}
-
-                </td>
-
+                <td>{{ row.date|date:"Y-m-d" }}</td>
+                <td>{{ row.type_label }}</td>
+                <td>{{ row.reference|default:"-" }}</td>
+                <td class="text-end">{% if row.debit %}{{ row.debit|floatformat:2|intcomma }}{% endif %}</td>
+                <td class="text-end">{% if row.credit %}{{ row.credit|floatformat:2|intcomma }}{% endif %}</td>
+                <td class="text-end">{{ row.balance|floatformat:2|intcomma }}</td>
             </tr>
-
         {% empty %}
-
-            <tr>
-
-                <td colspan="5" class="text-center">
-
-                    No Ledger Found
-
-                </td>
-
-            </tr>
-
+            <tr><td colspan="6" class="text-center text-muted">No ledger entries in this period.</td></tr>
         {% endfor %}
-
+            <tr class="table-light"><td colspan="5" class="text-end">Opening balance</td><td class="text-end">{{ opening|floatformat:2|intcomma }}</td></tr>
         </tbody>
-
     </table>
+    </div>
 
 </div>
-
-<br>
-
-<a href="{% url 'super_dealer_statement' dealer.id %}"
-   class="btn btn-secondary">
-
-    Back
-
-</a>
 
 {% endblock %}

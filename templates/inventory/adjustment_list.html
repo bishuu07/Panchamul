@@ -1,0 +1,70 @@
+{% extends 'dashboard/base.html' %}
+
+{% block content %}
+
+{% if problems %}
+<div class="alert alert-warning">
+    <strong><i class="bi bi-exclamation-triangle"></i> Stock does not match the ledger for {{ problems|length }} item(s).</strong>
+    This means stock was changed outside the normal screens (for example in Django admin).
+    <ul class="mb-0 mt-1">
+        {% for p in problems %}
+        <li>{{ p.item.name }}: stock {{ p.current_stock }}, ledger {{ p.ledger_qty }} (difference {{ p.difference }})</li>
+        {% endfor %}
+    </ul>
+</div>
+{% endif %}
+
+<div class="card-box">
+
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <h3 class="mb-0">Stock Adjustments</h3>
+        {% if request.user.role == 'SUPER_ADMIN' or user_permissions.STOCK.can_add %}
+        <a href="{% url 'adjustment_create' %}" class="btn btn-success">New Adjustment</a>
+        {% endif %}
+    </div>
+    <p class="text-muted small">Use after a physical stock count, or for damage and loss. Every adjustment is posted to the stock ledger.</p>
+
+    {% include 'partials/period_filter.html' %}
+
+    <div class="table-responsive">
+    <table class="table table-bordered table-hover align-middle">
+        <thead class="table-light">
+        <tr>
+            <th>Date</th><th>Item</th><th class="text-end">System qty</th><th class="text-end">Counted</th>
+            <th class="text-end">Difference</th><th>Reason</th><th>Remarks</th><th>By</th><th></th>
+        </tr>
+        </thead>
+        <tbody>
+        {% for a in adjustments %}
+        <tr>
+            <td>{{ a.adjustment_date }}</td>
+            <td>{{ a.item.name }} <small class="text-muted">({{ a.get_item_type_display }})</small></td>
+            <td class="text-end">{{ a.system_qty }}</td>
+            <td class="text-end">{{ a.counted_qty }}</td>
+            <td class="text-end {% if a.difference < 0 %}text-danger{% else %}text-success{% endif %}">{{ a.difference }}</td>
+            <td>{{ a.get_reason_display }}</td>
+            <td class="small">{{ a.remarks }}</td>
+            <td class="small">{{ a.created_by|default:"-" }}</td>
+            <td class="text-nowrap">
+                {% if is_admin or user_permissions.STOCK.can_edit %}
+                <a href="{% url 'adjustment_edit' a.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
+                {% endif %}
+                {% if is_admin or user_permissions.STOCK.can_delete %}
+                <form method="post" action="{% url 'adjustment_delete' a.pk %}" class="d-inline"
+                      onsubmit="return confirm('Delete this adjustment? The stock difference ({{ a.difference }}) will be reversed.')">
+                    {% csrf_token %}
+                    <button class="btn btn-sm btn-outline-danger">Delete</button>
+                </form>
+                {% endif %}
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="9" class="text-center text-muted">No adjustments in this period.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+
+</div>
+
+{% endblock %}

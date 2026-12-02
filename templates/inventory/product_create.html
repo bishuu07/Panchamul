@@ -6,7 +6,7 @@
 
     <div class="d-flex justify-content-between mb-3">
 
-        <h3>Add Product</h3>
+        <h3>{% if product %}Edit {{ product.name }}{% else %}Add Product{% endif %}</h3>
 
         <a href="{% url 'product_list' %}"
            class="btn btn-secondary">
@@ -45,13 +45,6 @@
 
         </div>
 
-        <div class="mb-3">
-
-            
-
-            {{ form.sku }}
-
-        </div>
 
         <div class="mb-3">
 

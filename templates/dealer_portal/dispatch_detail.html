@@ -493,15 +493,19 @@
             <div class="info-card">
 
                 <span class="info-label">
-                    Total Amount
+                    {% if dispatch.status == 'PENDING' %}Dispatch Amount{% else %}Charged to you{% endif %}
                 </span>
 
                 <div class="info-value amount-value">
 
                     Rs.
-                    {{ dispatch.total_amount|default:"0.00"|floatformat:2 }}
+                    {% if dispatch.status == 'PENDING' %}{{ dispatch.total_amount|default:"0.00"|floatformat:2 }}{% else %}{{ dispatch.charged_amount|default:"0.00"|floatformat:2 }}{% endif %}
 
                 </div>
+
+                {% if dispatch.status != 'PENDING' and dispatch.charged_amount != dispatch.total_amount %}
+                <small class="text-muted">Dispatched Rs. {{ dispatch.total_amount|floatformat:2 }}; wasted, leakage and returns are not charged.</small>
+                {% endif %}
 
             </div>
 
@@ -568,7 +572,9 @@
 
                         <th>Received</th>
 
-                        <th>Damaged</th>
+                        <th>Wasted</th>
+
+                        <th>Leakage</th>
 
                         <th>Returned</th>
 
@@ -636,6 +642,25 @@
 
                         <td>
 
+                            {% if item.leakage_qty > 0 %}
+
+                                <span class="qty-badge damaged">
+
+                                    {{ item.leakage_qty }}
+
+                                </span>
+
+                            {% else %}
+
+                                0.00
+
+                            {% endif %}
+
+                        </td>
+
+
+                        <td>
+
                             {% if item.returned_qty > 0 %}
 
                                 <span class="qty-badge returned">
@@ -675,7 +700,7 @@
 
                     <tr>
 
-                        <td colspan="8"
+                        <td colspan="9"
                             class="text-center text-muted py-5">
 
                             No products found for this dispatch.
@@ -773,5 +798,9 @@
 
 
 </div>
+
+{% if dispatch.receipt_remarks %}
+<div class="card-box mt-3"><strong>Your remarks:</strong> {{ dispatch.receipt_remarks }}</div>
+{% endif %}
 
 {% endblock %}

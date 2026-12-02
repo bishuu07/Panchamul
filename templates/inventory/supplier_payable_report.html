@@ -1,0 +1,82 @@
+{% extends 'dashboard/base.html' %}
+{% load humanize %}
+
+{% block content %}
+
+<div class="card-box">
+
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <div>
+            <h3 class="mb-0">Supplier Payables</h3>
+            <small class="text-muted">How much the company owes each supplier as of {{ period.1 }}</small>
+        </div>
+        <button onclick="window.print()" class="btn btn-outline-secondary btn-sm"><i class="bi bi-printer"></i> Print</button>
+    </div>
+
+    {% include 'partials/period_filter.html' with export=True %}
+
+    <div class="form-check mb-3">
+        <input class="form-check-input" type="checkbox" id="due-only" {% if due_only %}checked{% endif %}
+               onchange="const u = new URL(location.href); this.checked ? u.searchParams.set('due_only','1') : u.searchParams.delete('due_only'); location.href = u;">
+        <label class="form-check-label" for="due-only">Show only suppliers I still have to pay</label>
+    </div>
+
+    <div class="table-responsive">
+    <table class="table table-bordered table-hover align-middle">
+        <thead class="table-light">
+        <tr>
+            <th>Supplier</th>
+            <th>Phone</th>
+            <th class="text-end">Opening</th>
+            <th class="text-end">Purchased</th>
+            <th class="text-end">Paid</th>
+            <th class="text-end">Balance to pay</th>
+            <th class="d-print-none"></th>
+        </tr>
+        </thead>
+        <tbody>
+        {% for s in suppliers %}
+        <tr>
+            <td>{{ s.name }}{% if not s.is_active %} <span class="badge bg-secondary">Inactive</span>{% endif %}</td>
+            <td>{{ s.phone|default:"-" }}</td>
+            <td class="text-end">{{ s.opening_balance|floatformat:2|intcomma }}</td>
+            <td class="text-end">{{ s.purchased|floatformat:2|intcomma }}</td>
+            <td class="text-end">{{ s.paid|floatformat:2|intcomma }}</td>
+            <td class="text-end fw-bold {% if s.balance > 0 %}text-danger{% elif s.balance < 0 %}text-success{% endif %}">
+                {{ s.balance|floatformat:2|intcomma }}
+            </td>
+            <td class="d-print-none text-nowrap">
+                <a href="{% url 'supplier_ledger' s.pk %}" class="btn btn-sm btn-outline-primary">Ledger</a>
+                {% if s.balance > 0 %}
+                {% if request.user.role == 'SUPER_ADMIN' or user_permissions.PAYMENT.can_add %}
+                <a href="{% url 'supplier_payment_create' %}?supplier={{ s.pk }}" class="btn btn-sm btn-success">Pay</a>
+                {% endif %}
+                {% endif %}
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center text-muted">No suppliers.</td></tr>
+        {% endfor %}
+        </tbody>
+        {% if suppliers %}
+        <tfoot>
+        <tr class="fw-bold">
+            <td colspan="2" class="text-end">Total</td>
+            <td class="text-end">{{ totals.opening|floatformat:2|intcomma }}</td>
+            <td class="text-end">{{ totals.purchased|floatformat:2|intcomma }}</td>
+            <td class="text-end">{{ totals.paid|floatformat:2|intcomma }}</td>
+            <td class="text-end">{{ totals.balance|floatformat:2|intcomma }}</td>
+            <td class="d-print-none"></td>
+        </tr>
+        </tfoot>
+        {% endif %}
+    </table>
+    </div>
+
+    <p class="small text-muted mb-0">
+        Balances include all purchases and payments up to the "To" date. A negative balance means an advance has been paid.
+    </p>
+
+</div>
+
+{% endblock %}

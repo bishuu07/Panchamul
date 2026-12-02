@@ -119,7 +119,7 @@ path(
     path(
         'dealer-stock/',
         views.dealer_stock_list,
-        name='dealer_stock_list'
+        name='company_dealer_stock_list'
     ),
 
     path(
@@ -133,11 +133,27 @@ path(
         views.dispatch_create,
         name='dispatch_create'
     ),
-    path(
-    'dispatches/<int:pk>/',
-    views.dispatch_detail,
-    name='dispatch_detail'
-),
 
+    path('products/<int:pk>/edit/', views.product_edit, name='product_edit'),
+    path('products/<int:pk>/delete/', views.product_delete, name='product_delete'),
+    path('purchases/<int:pk>/', views.purchase_detail, name='purchase_detail'),
+    path('purchases/<int:pk>/edit/', views.purchase_edit, name='purchase_edit'),
+    path('purchases/<int:pk>/delete/', views.purchase_delete, name='purchase_delete'),
+    path('productions/<int:pk>/', views.production_detail, name='production_detail'),
+    path('dispatches/<int:pk>/', views.dispatch_detail, name='dispatch_detail'),
+    path('dispatches/<int:pk>/edit/', views.dispatch_edit, name='dispatch_edit'),
+    path('dispatches/<int:pk>/delete/', views.dispatch_delete, name='dispatch_delete'),
+    path('stock-ledger/', views.stock_ledger, name='stock_ledger'),
+    path('adjustments/', views.adjustment_list, name='adjustment_list'),
+    path('adjustments/create/', views.adjustment_create, name='adjustment_create'),
+    path('adjustments/<int:pk>/edit/', views.adjustment_edit, name='adjustment_edit'),
+    path('adjustments/<int:pk>/delete/', views.adjustment_delete, name='adjustment_delete'),
 
+    # Supplier payables
+    path('suppliers/<int:pk>/ledger/', views.supplier_ledger_view, name='supplier_ledger'),
+    path('supplier-payments/', views.supplier_payment_list, name='supplier_payment_list'),
+    path('supplier-payments/create/', views.supplier_payment_create, name='supplier_payment_create'),
+    path('supplier-payments/<int:pk>/delete/', views.supplier_payment_delete, name='supplier_payment_delete'),
+    path('supplier-payables/', views.supplier_payable_report, name='supplier_payable_report'),
+    path('dispatch-losses/', views.dispatch_loss_report, name='dispatch_loss_report'),
 ]

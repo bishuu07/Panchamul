@@ -1,0 +1,124 @@
+{% extends 'dashboard/base.html' %}
+{% load humanize %}
+
+{% block content %}
+
+<a href="{% url 'branding:request_list' %}" class="small text-decoration-none">&larr; All branding requests</a>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2 mb-3">
+    <h3 class="mb-0">{{ branding.reference }} <small class="text-muted fs-6">{{ branding.business_name }}</small></h3>
+    {% include "branding/_status_badge.html" with status=branding.status label=branding.get_status_display %}
+</div>
+
+{% for message in messages %}
+    <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags|default:'info' }}{% endif %} py-2">{{ message }}</div>
+{% endfor %}
+
+<div class="row g-3">
+
+    <div class="col-lg-7">
+
+        <div class="card mb-3">
+            <div class="card-header fw-semibold">Customer</div>
+            <div class="card-body">
+                <dl class="row mb-0 small">
+                    <dt class="col-sm-4">Business</dt><dd class="col-sm-8">{{ branding.business_name }}</dd>
+                    <dt class="col-sm-4">Contact person</dt><dd class="col-sm-8">{{ branding.contact_person }}</dd>
+                    <dt class="col-sm-4">Phone</dt><dd class="col-sm-8"><a href="tel:+977{{ branding.phone }}">+977 {{ branding.phone }}</a></dd>
+                    <dt class="col-sm-4">Email</dt><dd class="col-sm-8"><a href="mailto:{{ branding.email }}?subject=Re: {{ branding.reference|urlencode }}">{{ branding.email }}</a></dd>
+                    <dt class="col-sm-4">Delivery address</dt><dd class="col-sm-8" style="white-space:pre-line">{{ branding.address }}</dd>
+                </dl>
+            </div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-header fw-semibold">Order</div>
+            <div class="card-body">
+                <dl class="row mb-0 small">
+                    <dt class="col-sm-4">Bottle</dt><dd class="col-sm-8">{{ branding.option_name }}</dd>
+                    <dt class="col-sm-4">Price when requested</dt><dd class="col-sm-8">{{ price_line }}</dd>
+                    <dt class="col-sm-4">Quantity</dt><dd class="col-sm-8">{{ branding.cartons|intcomma }} cartons ({{ branding.total_pieces|intcomma }} bottles)</dd>
+                    <dt class="col-sm-4">Estimated total</dt><dd class="col-sm-8 fw-semibold">Rs. {{ branding.estimated_total|floatformat:2|intcomma }}</dd>
+                    <dt class="col-sm-4">Final price</dt><dd class="col-sm-8 fw-semibold">{% if branding.final_price is not None %}Rs. {{ branding.final_price|floatformat:2|intcomma }}{% else %}Not quoted yet{% endif %}</dd>
+                    <dt class="col-sm-4">Needed by</dt><dd class="col-sm-8">{{ branding.needed_by|date:"d M Y"|default:"–" }}</dd>
+                    <dt class="col-sm-4">Received</dt><dd class="col-sm-8">{{ branding.created_at|date:"d M Y, h:i A" }}</dd>
+                    {% if branding.notes %}<dt class="col-sm-4">Customer notes</dt><dd class="col-sm-8" style="white-space:pre-line">{{ branding.notes }}</dd>{% endif %}
+                </dl>
+            </div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-header fw-semibold">Label</div>
+            <div class="card-body">
+                {% if branding.label_file %}
+                    {% if label_is_image %}
+                        <a href="{{ branding.label_file.url }}" target="_blank" rel="noopener">
+                            <img src="{{ branding.label_file.url }}" alt="Customer label" class="img-fluid rounded border mb-2" style="max-height:320px">
+                        </a><br>
+                    {% endif %}
+                    <a href="{{ branding.label_file.url }}" target="_blank" rel="noopener" class="btn btn-outline-primary btn-sm" download>
+                        <i class="bi bi-download"></i> Download label file
+                    </a>
+                {% else %}
+                    <p class="text-muted small mb-2">No file uploaded.</p>
+                {% endif %}
+
+                {% if branding.label_text %}
+                    <h6 class="mt-3 small fw-semibold">Label text / instructions</h6>
+                    <p class="small mb-0" style="white-space:pre-line">{{ branding.label_text }}</p>
+                {% endif %}
+            </div>
+        </div>
+
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card">
+            <div class="card-header fw-semibold">Update request</div>
+            <div class="card-body">
+                {% if can_edit %}
+                    <form method="post" novalidate>
+                        {% csrf_token %}
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold" for="{{ form.status.id_for_label }}">Status</label>
+                            <select name="{{ form.status.html_name }}" id="{{ form.status.id_for_label }}" class="form-select">
+                                {% for value, label in form.fields.status.choices %}
+                                    <option value="{{ value }}"{% if form.status.value == value %} selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold" for="{{ form.final_price.id_for_label }}">Final price (total, Rs.)</label>
+                            <input type="number" step="0.01" min="0" name="{{ form.final_price.html_name }}" id="{{ form.final_price.id_for_label }}" value="{{ form.final_price.value|default_if_none:''|stringformat:'s' }}" class="form-control{% if form.final_price.errors %} is-invalid{% endif %}">
+                            <div class="invalid-feedback">{{ form.final_price.errors.0 }}</div>
+                            <div class="form-text">Estimate was Rs. {{ branding.estimated_total|floatformat:2|intcomma }}. Required before Quoted / Approved.</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold" for="{{ form.admin_note.id_for_label }}">Internal note</label>
+                            <textarea name="{{ form.admin_note.html_name }}" id="{{ form.admin_note.id_for_label }}" rows="4" class="form-control" placeholder="Not shown to the customer">{{ form.admin_note.value|default:'' }}</textarea>
+                        </div>
+
+                        <div class="form-check mb-3">
+                            <input class="form-check-input" type="checkbox" name="notify_customer" id="notify" checked>
+                            <label class="form-check-label small" for="notify">Email the customer when the status changes</label>
+                        </div>
+
+                        <button class="btn btn-primary w-100">Save</button>
+                    </form>
+                {% else %}
+                    <p class="small text-muted mb-0">You can view this request but need Sales edit permission to update it.</p>
+                {% endif %}
+
+                {% if branding.updated_by %}
+                    <p class="small text-muted mt-3 mb-0">Last updated by {{ branding.updated_by.username }} on {{ branding.updated_at|date:"d M Y, h:i A" }}</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+</div>
+
+{% endblock %}

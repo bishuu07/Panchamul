@@ -1,0 +1,173 @@
+{% load humanize %}<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily report</title>
+</head>
+<body style="margin:0;padding:0;background:#f3f4f6;font-family:Arial,Helvetica,sans-serif;color:#111827;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f4f6;">
+<tr><td align="center" style="padding:12px 6px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:680px;background:#ffffff;border-radius:12px;overflow:hidden;">
+
+    <!-- Header -->
+    <tr><td style="background:#1d4ed8;color:#ffffff;padding:18px 14px;">
+        <div style="font-size:13px;opacity:.85;">Daily sales report</div>
+        <div style="font-size:20px;font-weight:bold;margin-top:2px;">{{ r.dealer.name }}</div>
+        <div style="font-size:14px;margin-top:2px;">{{ r.day|date:"l, d M Y" }}</div>
+    </td></tr>
+
+    <!-- Summary -->
+    <tr><td style="padding:16px 14px 4px;">
+        <div style="font-size:13px;color:#6b7280;">Total sales</div>
+        <div style="font-size:28px;font-weight:bold;">Rs. {{ r.summary.total_sales|floatformat:2|intcomma }}</div>
+    </td></tr>
+    <tr><td style="padding:8px 14px 4px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;border-collapse:collapse;">
+            <tr><td style="padding:6px 0;border-bottom:1px solid #f3f4f6;">Counter sales</td><td align="right" style="white-space:nowrap;padding:6px 0 6px 8px;border-bottom:1px solid #f3f4f6;">Rs. {{ r.summary.counter_sales|floatformat:2|intcomma }}</td></tr>
+            <tr><td style="padding:6px 0;border-bottom:1px solid #f3f4f6;">Vehicle sales</td><td align="right" style="white-space:nowrap;padding:6px 0 6px 8px;border-bottom:1px solid #f3f4f6;">Rs. {{ r.summary.vehicle_sales|floatformat:2|intcomma }}</td></tr>
+            <tr><td style="padding:6px 0;border-bottom:1px solid #f3f4f6;"><strong>Cash sales</strong> <span style="color:#6b7280;font-size:12px;">(counter paid + vehicle cash)</span></td><td align="right" style="white-space:nowrap;padding:6px 0 6px 8px;border-bottom:1px solid #f3f4f6;"><strong>Rs. {{ r.summary.cash_sales|floatformat:2|intcomma }}</strong></td></tr>
+            <tr><td style="padding:6px 0;border-bottom:1px solid #f3f4f6;">Fonepay</td><td align="right" style="white-space:nowrap;padding:6px 0 6px 8px;border-bottom:1px solid #f3f4f6;">Rs. {{ r.summary.fonepay|floatformat:2|intcomma }}</td></tr>
+            <tr><td style="padding:6px 0;border-bottom:1px solid #f3f4f6;">Credit sales</td><td align="right" style="white-space:nowrap;padding:6px 0 6px 8px;border-bottom:1px solid #f3f4f6;">Rs. {{ r.summary.credit_sales|floatformat:2|intcomma }}</td></tr>
+            <tr><td style="padding:6px 0;border-bottom:1px solid #f3f4f6;">Old dues collected</td><td align="right" style="white-space:nowrap;padding:6px 0 6px 8px;border-bottom:1px solid #f3f4f6;">Rs. {{ r.summary.dues_collected|floatformat:2|intcomma }}</td></tr>
+            <tr><td style="padding:6px 0;border-bottom:1px solid #f3f4f6;">Vehicle expenses</td><td align="right" style="white-space:nowrap;padding:6px 0 6px 8px;border-bottom:1px solid #f3f4f6;">− Rs. {{ r.summary.expenses|floatformat:2|intcomma }}</td></tr>
+            <tr><td style="padding:8px 0;"><strong>Cash in hand</strong> <span style="color:#6b7280;font-size:12px;">(cash sales + dues − expenses)</span></td><td align="right" style="white-space:nowrap;padding:8px 0 8px 8px;"><strong>Rs. {{ r.summary.cash_in_hand|floatformat:2|intcomma }}</strong></td></tr>
+        </table>
+    </td></tr>
+
+    <!-- Outstanding -->
+    <tr><td style="padding:8px 14px 4px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+            <tr>
+                <td width="50%" style="padding:10px;background:#fef2f2;border-radius:8px;">
+                    <div style="font-size:12px;color:#6b7280;">Customers owe you</div>
+                    <div style="font-size:16px;font-weight:bold;">Rs. {{ r.customers_owe|floatformat:2|intcomma }}</div>
+                </td>
+                <td width="8"></td>
+                <td width="50%" style="padding:10px;background:#eff6ff;border-radius:8px;">
+                    <div style="font-size:12px;color:#6b7280;">You owe the company</div>
+                    <div style="font-size:16px;font-weight:bold;">Rs. {{ r.owe_company|floatformat:2|intcomma }}</div>
+                </td>
+            </tr>
+        </table>
+        <div style="font-size:11px;color:#9ca3af;margin-top:4px;">Outstanding amounts are as of {{ r.generated_at|date:"d M Y, H:i" }}.</div>
+    </td></tr>
+
+    {% if r.open_dispatches %}
+    <tr><td style="padding:8px 14px;">
+        <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:8px 10px;font-size:13px;">
+            Still open: {% for d in r.open_dispatches %}{{ d.vehicle.vehicle_no }} ({{ d.dispatch_no }}){% if not forloop.last %}, {% endif %}{% endfor %}. Their figures may change.
+        </div>
+    </td></tr>
+    {% endif %}
+
+    <!-- Vehicles -->
+    <tr><td style="padding:14px 14px 4px;">
+        <div style="font-size:16px;font-weight:bold;border-bottom:2px solid #1d4ed8;padding-bottom:4px;">Vehicle sales</div>
+    </td></tr>
+
+    {% for v in r.vehicles %}
+    <tr><td style="padding:10px 14px 6px;">
+        <div style="font-size:15px;font-weight:bold;">{{ v.vehicle.vehicle_no }}</div>
+        <div style="font-size:12px;color:#6b7280;">
+            {% if v.drivers %}{{ v.drivers|join:", " }} · {% endif %}{{ v.trips }} trip{{ v.trips|pluralize }} · {{ v.dispatch_nos|join:", " }}
+        </div>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:12px;border-collapse:collapse;margin-top:6px;table-layout:fixed;">
+            <tr style="background:#f9fafb;">
+                <th align="right" style="padding:5px 3px;border-bottom:1px solid #e5e7eb;font-size:11px;color:#6b7280;">Load</th><th align="right" style="padding:5px 3px;border-bottom:1px solid #e5e7eb;font-size:11px;color:#6b7280;">Sold</th><th align="right" style="padding:5px 3px;border-bottom:1px solid #e5e7eb;font-size:11px;color:#6b7280;">Bonus</th><th align="right" style="padding:5px 3px;border-bottom:1px solid #e5e7eb;font-size:11px;color:#6b7280;">Back</th><th align="right" style="padding:5px 3px;border-bottom:1px solid #e5e7eb;font-size:11px;color:#6b7280;">Loss</th><th align="right" style="padding:5px 3px;border-bottom:1px solid #e5e7eb;font-size:11px;color:#6b7280;">Spons.</th><th align="right" style="padding:5px 3px;border-bottom:1px solid #e5e7eb;font-size:11px;color:#6b7280;">Rs.</th>
+            </tr>
+            {% for i in v.items %}
+            <tr><td colspan="7" style="padding:7px 3px 0;font-weight:bold;">{{ i.product.name }}</td></tr>
+            <tr>
+                <td align="right" style="padding:2px 3px 7px;border-bottom:1px solid #f3f4f6;">{{ i.loaded|floatformat:"-2" }}</td>
+                <td align="right" style="padding:2px 3px 7px;border-bottom:1px solid #f3f4f6;">{{ i.sold|floatformat:"-2" }}</td>
+                <td align="right" style="padding:2px 3px 7px;border-bottom:1px solid #f3f4f6;">{{ i.bonus|floatformat:"-2" }}</td>
+                <td align="right" style="padding:2px 3px 7px;border-bottom:1px solid #f3f4f6;">{{ i.returned|floatformat:"-2" }}</td>
+                <td align="right" style="padding:2px 3px 7px;border-bottom:1px solid #f3f4f6;">{{ i.breakage|add:i.leakage|floatformat:"-2" }}</td>
+                <td align="right" style="padding:2px 3px 7px;border-bottom:1px solid #f3f4f6;">{{ i.sponsor|floatformat:"-2" }}</td>
+                <td align="right" style="padding:2px 3px 7px;border-bottom:1px solid #f3f4f6;">{{ i.amount|floatformat:0|intcomma }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="7" style="padding:6px 3px;color:#6b7280;">No items loaded.</td></tr>
+            {% endfor %}
+            {% if v.items %}
+            <tr><td colspan="7" style="padding:7px 3px 0;font-weight:bold;">Total</td></tr>
+            <tr style="font-weight:bold;">
+                <td align="right" style="padding:6px 3px;">{{ v.item_totals.loaded|floatformat:"-2" }}</td>
+                <td align="right" style="padding:6px 3px;">{{ v.item_totals.sold|floatformat:"-2" }}</td>
+                <td align="right" style="padding:6px 3px;">{{ v.item_totals.bonus|floatformat:"-2" }}</td>
+                <td align="right" style="padding:6px 3px;">{{ v.item_totals.returned|floatformat:"-2" }}</td>
+                <td align="right" style="padding:6px 3px;">{{ v.item_totals.breakage|add:v.item_totals.leakage|floatformat:"-2" }}</td>
+                <td align="right" style="padding:6px 3px;">{{ v.item_totals.sponsor|floatformat:"-2" }}</td>
+                <td align="right" style="padding:6px 3px;">{{ v.item_totals.amount|floatformat:0|intcomma }}</td>
+            </tr>
+            {% endif %}
+        </table>
+        <div style="font-size:12px;color:#374151;margin-top:6px;">
+            Cash <strong>{{ v.cash|floatformat:2|intcomma }}</strong> ·
+            Fonepay <strong>{{ v.fonepay|floatformat:2|intcomma }}</strong> ·
+            Credit <strong>{{ v.credit|floatformat:2|intcomma }}</strong> ·
+            Expenses <strong>{{ v.expenses|floatformat:2|intcomma }}</strong> ·
+            Net cash <strong>{{ v.net_cash|floatformat:2|intcomma }}</strong>
+        </div>
+    </td></tr>
+    {% empty %}
+    <tr><td style="padding:8px 14px;font-size:13px;color:#6b7280;">No vehicle dispatches this day.</td></tr>
+    {% endfor %}
+
+    {% if r.vehicles|length > 1 %}
+    <tr><td style="padding:6px 14px;">
+        <div style="background:#f9fafb;border-radius:8px;padding:8px 10px;font-size:13px;">
+            <strong>All vehicles:</strong> sales Rs. {{ r.vehicle_totals.sales|floatformat:2|intcomma }}
+            (cash {{ r.vehicle_totals.cash|floatformat:2|intcomma }}, Fonepay {{ r.vehicle_totals.fonepay|floatformat:2|intcomma }}, credit {{ r.vehicle_totals.credit|floatformat:2|intcomma }}),
+            expenses {{ r.vehicle_totals.expenses|floatformat:2|intcomma }}
+        </div>
+    </td></tr>
+    {% endif %}
+
+    <!-- Counter -->
+    <tr><td style="padding:16px 14px 4px;">
+        <div style="font-size:16px;font-weight:bold;border-bottom:2px solid #1d4ed8;padding-bottom:4px;">Counter sales</div>
+        <div style="font-size:12px;color:#6b7280;margin-top:4px;">
+            {{ r.counter.invoices }} invoice{{ r.counter.invoices|pluralize }} ·
+            paid Rs. {{ r.counter.paid|floatformat:2|intcomma }} ·
+            credit Rs. {{ r.counter.credit|floatformat:2|intcomma }}
+            {% if r.counter.returns %} · returns Rs. {{ r.counter.returns|floatformat:2|intcomma }}{% endif %}
+        </div>
+    </td></tr>
+    <tr><td style="padding:4px 14px 18px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:12px;border-collapse:collapse;">
+            <tr style="background:#f9fafb;">
+                <th align="left" style="padding:6px 4px;border-bottom:1px solid #e5e7eb;">Item</th>
+                <th align="right" style="padding:6px 4px;border-bottom:1px solid #e5e7eb;">Qty</th>
+                <th align="right" style="padding:6px 4px;border-bottom:1px solid #e5e7eb;">Bonus</th>
+                <th align="right" style="padding:6px 4px;border-bottom:1px solid #e5e7eb;">Amount</th>
+            </tr>
+            {% for i in r.counter.items %}
+            <tr>
+                <td style="padding:6px 4px;border-bottom:1px solid #f3f4f6;">{{ i.product.name }}</td>
+                <td align="right" style="padding:6px 4px;border-bottom:1px solid #f3f4f6;">{{ i.quantity|floatformat:"-2" }}</td>
+                <td align="right" style="padding:6px 4px;border-bottom:1px solid #f3f4f6;">{{ i.bonus|floatformat:"-2" }}</td>
+                <td align="right" style="padding:6px 4px;border-bottom:1px solid #f3f4f6;">{{ i.amount|floatformat:2|intcomma }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" style="padding:6px 4px;color:#6b7280;">No counter sales this day.</td></tr>
+            {% endfor %}
+            {% if r.counter.items %}
+            <tr style="font-weight:bold;">
+                <td style="padding:6px 4px;" colspan="3">Total{% if r.counter.returns %} (before returns){% endif %}</td>
+                <td align="right" style="padding:6px 4px;">{{ r.counter.gross|floatformat:2|intcomma }}</td>
+            </tr>
+            {% endif %}
+        </table>
+    </td></tr>
+
+    <tr><td style="padding:12px 14px;background:#f9fafb;font-size:11px;color:#9ca3af;">
+        Sent by Panchamul ERP when the last vehicle dispatch of the day was closed. "Loss" is breakage + leakage.
+    </td></tr>
+
+</table>
+</td></tr>
+</table>
+</body>
+</html>

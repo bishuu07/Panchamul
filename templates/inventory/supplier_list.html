@@ -45,15 +45,25 @@
 
             <td>
 
+                <a href="{% url 'supplier_ledger' supplier.id %}"
+                   class="btn btn-primary btn-sm">
+                    Ledger
+                </a>
+
                 <a href="{% url 'supplier_edit' supplier.id %}"
                    class="btn btn-warning btn-sm">
                     Edit
                 </a>
 
-                <a href="{% url 'supplier_delete' supplier.id %}"
-                   class="btn btn-danger btn-sm">
-                    Delete
-                </a>
+                <form method="post"
+                      action="{% url 'supplier_delete' supplier.id %}"
+                      style="display:inline"
+                      onsubmit="return confirm('Delete this supplier? If it has purchases it will be deactivated instead.')">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger btn-sm">
+                        Delete
+                    </button>
+                </form>
 
             </td>
 

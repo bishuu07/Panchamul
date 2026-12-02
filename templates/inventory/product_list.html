@@ -4,48 +4,54 @@
 
 <div class="card-box">
 
-    <h3>Product List</h3>
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3 class="mb-0">Products</h3>
+        {% if request.user.role == 'SUPER_ADMIN' or user_permissions.PRODUCT.can_add %}
+        <a href="{% url 'product_create' %}" class="btn btn-success">Add Product</a>
+        {% endif %}
+    </div>
 
-    <a href="{% url 'product_create' %}"
-       class="btn btn-success mb-3">
-
-        Add Product
-
-    </a>
-
-    <table class="table table-bordered">
-
-        <thead>
-
+    <table class="table table-bordered table-hover align-middle">
+        <thead class="table-light">
             <tr>
-
                 <th>Name</th>
                 <th>Unit</th>
-                <th>Stock</th>
-                
-
+                <th class="text-end">Stock</th>
+                <th class="text-end">Minimum</th>
+                <th>Status</th>
+                <th></th>
             </tr>
-
         </thead>
-
         <tbody>
-
             {% for product in products %}
-
-            <tr>
-
+            <tr class="{% if not product.is_active %}text-muted{% endif %}">
                 <td>{{ product.name }}</td>
-                
-                <td>{{ product.unit }}</td>
-                <td>{{ product.current_stock }}</td>
-                
-
+                <td>{{ product.get_unit_display }}</td>
+                <td class="text-end">{{ product.current_stock }}</td>
+                <td class="text-end">{{ product.minimum_stock }}</td>
+                <td>
+                    {% if not product.is_active %}<span class="badge bg-secondary">Inactive</span>
+                    {% elif product.current_stock <= product.minimum_stock %}<span class="badge bg-danger">Low stock</span>
+                    {% else %}<span class="badge bg-success">OK</span>{% endif %}
+                </td>
+                <td class="text-nowrap">
+                    <a href="{% url 'stock_ledger' %}?item=PRODUCT:{{ product.pk }}" class="btn btn-sm btn-outline-secondary">Ledger</a>
+                    {% if request.user.role == 'SUPER_ADMIN' or user_permissions.PRODUCT.can_edit %}
+                    <a href="{% url 'product_edit' product.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
+                    {% endif %}
+                    {% if product.is_active %}{% if request.user.role == 'SUPER_ADMIN' or user_permissions.PRODUCT.can_delete %}
+                    <form method="post" action="{% url 'product_delete' product.pk %}" class="d-inline"
+                          onsubmit="return confirm('Remove {{ product.name|escapejs }}? Products with history are deactivated, not deleted.');">
+                        {% csrf_token %}
+                        <button class="btn btn-sm btn-outline-danger">Remove</button>
+                    </form>
+                    {% endif %}{% endif %}
+                </td>
             </tr>
-
+            {% empty %}
+            <tr><td colspan="6" class="text-center text-muted">No products yet.</td></tr>
             {% endfor %}
-
         </tbody>
-
     </table>
 
 </div>

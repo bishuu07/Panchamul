@@ -1,969 +1,346 @@
 {% extends 'dashboard/dealer_base.html' %}
+{% load humanize %}
 
 {% block content %}
 
 <style>
+    .dd { --ink:#111827; --muted:#6b7280; --line:#e5e7eb; --brand:#2563eb; --brand-soft:#eff6ff;
+          --good:#15803d; --warn:#b45309; --bad:#b91c1c; color: var(--ink); }
 
-    .dashboard-card {
-        display: block;
-        text-decoration: none;
-        color: inherit;
-        height: 100%;
+    .dd .section-title { font-size: .8rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+                         color: var(--muted); margin: 1.4rem 0 .6rem; }
+
+    .dd .panel { background:#fff; border:1px solid var(--line); border-radius:14px; padding:16px 18px; height:100%; }
+
+    /* Header */
+    .dd .head { display:flex; justify-content:space-between; align-items:flex-end; gap:12px; flex-wrap:wrap; }
+    .dd .head h2 { font-size:1.45rem; font-weight:700; margin:0; }
+    .dd .head .date { color:var(--muted); font-size:.9rem; }
+    .dd .quick { display:flex; gap:8px; flex-wrap:wrap; }
+    .dd .quick .btn { border-radius:10px; font-weight:600; }
+
+    /* Today hero */
+    .dd .hero { background:linear-gradient(135deg,#1d4ed8,#2563eb); color:#fff; border:none;
+                display:flex; flex-direction:column; justify-content:space-between; }
+    .dd .hero .label { opacity:.85; font-size:.9rem; }
+    .dd .hero .big { font-size:2.1rem; font-weight:800; line-height:1.15; margin:.2rem 0 .8rem; }
+    .dd .hero .parts { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+    .dd .hero .part { background:rgba(255,255,255,.13); border-radius:10px; padding:8px 10px; }
+    .dd .hero .part small { display:block; opacity:.85; font-size:.75rem; }
+    .dd .hero .part strong { font-size:1rem; }
+
+    /* Stat tiles */
+    .dd .stat small { color:var(--muted); font-size:.8rem; display:block; }
+    .dd .stat .value { font-size:1.35rem; font-weight:700; margin:.15rem 0; }
+    .dd .stat .sub { color:var(--muted); font-size:.78rem; }
+    .dd .stat .icon { width:34px; height:34px; border-radius:9px; display:inline-flex; align-items:center;
+                      justify-content:center; background:var(--brand-soft); color:var(--brand); float:right; }
+
+    /* Range tabs */
+    .dd .tabs { display:inline-flex; background:#f3f4f6; border-radius:10px; padding:3px; }
+    .dd .tabs a { padding:6px 14px; border-radius:8px; text-decoration:none; color:var(--muted);
+                  font-weight:600; font-size:.88rem; }
+    .dd .tabs a.active { background:#fff; color:var(--ink); box-shadow:0 1px 3px rgba(0,0,0,.08); }
+
+    .dd .range-totals { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin:14px 0 6px; }
+    .dd .range-totals div { border:1px solid var(--line); border-radius:10px; padding:8px 10px; }
+    .dd .range-totals small { color:var(--muted); font-size:.75rem; display:block; }
+    .dd .range-totals strong { font-size:1.05rem; }
+    .dd .range-totals .grand { background:var(--brand-soft); border-color:#bfdbfe; }
+
+    /* Bar chart (single series: total per day / month) */
+    .dd .chart { display:flex; align-items:flex-end; gap:4px; height:190px; padding:8px 0 0;
+                 border-bottom:1px solid var(--line); margin-top:10px; }
+    .dd .col { flex:1 1 0; min-width:0; height:100%; display:flex; flex-direction:column;
+               justify-content:flex-end; position:relative; outline:none; }
+    .dd .bar { background:var(--brand); border-radius:4px 4px 0 0; min-height:0; transition:opacity .15s; }
+    .dd .bar.zero { background:transparent; }
+    .dd .col:hover .bar, .dd .col:focus .bar { opacity:.8; }
+    .dd .col.today .bar { background:#1e3a8a; }
+    .dd .tip { display:none; position:absolute; bottom:calc(100% + 6px); left:50%; transform:translateX(-50%);
+               background:#111827; color:#fff; font-size:.75rem; padding:7px 9px; border-radius:8px;
+               white-space:nowrap; z-index:5; pointer-events:none; line-height:1.45; }
+    .dd .col:hover .tip, .dd .col:focus .tip { display:block; }
+    .dd .col:first-child .tip { left:0; transform:none; }
+    .dd .col:last-child .tip { left:auto; right:0; transform:none; }
+    .dd .xlabels { display:flex; gap:4px; margin-top:4px; }
+    .dd .xlabels span { flex:1 1 0; min-width:0; text-align:center; font-size:.7rem; color:var(--muted);
+                        overflow:hidden; white-space:nowrap; }
+    .dd .chart-note { color:var(--muted); font-size:.78rem; margin-top:6px; }
+    .dd .chart-wrap { position:relative; }
+    .dd .chart-empty { position:absolute; inset:0 0 22px 0; display:flex; align-items:center;
+                       justify-content:center; color:var(--muted); font-size:.9rem; pointer-events:none; }
+
+    /* Lists */
+    .dd .list { margin:0; padding:0; list-style:none; }
+    .dd .list li { display:flex; justify-content:space-between; gap:10px; padding:9px 0;
+                   border-bottom:1px solid #f3f4f6; font-size:.9rem; }
+    .dd .list li:last-child { border-bottom:none; }
+    .dd .list .muted { color:var(--muted); font-size:.78rem; }
+    .dd .panel-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
+    .dd .panel-head h6 { margin:0; font-weight:700; }
+    .dd .panel-head a { font-size:.82rem; text-decoration:none; }
+
+    .dd .alert-row a { text-decoration:none; }
+
+    @media (max-width: 767.98px) {
+        .dd .hero .big { font-size:1.75rem; }
+        .dd .hero .parts { grid-template-columns:1fr; gap:6px; }
+        .dd .hero .part { display:flex; justify-content:space-between; align-items:center; padding:7px 10px; }
+        .dd .hero .part small { font-size:.8rem; }
+        .dd .range-totals { grid-template-columns:repeat(2,1fr); }
+        .dd .chart { height:150px; gap:2px; }
+        .dd .xlabels { gap:2px; }
+        .dd .quick { width:100%; }
+        .dd .quick .btn { flex:1 1 auto; }
     }
-
-    .dashboard-card .card-box {
-        height: 100%;
-        transition: all 0.2s ease;
-        cursor: pointer;
-    }
-
-    .dashboard-card:hover .card-box {
-        transform: translateY(-4px);
-        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.10);
-    }
-
-    .dashboard-card:hover {
-        color: inherit;
-    }
-
-    .dashboard-card-title {
-        font-size: 14px;
-        font-weight: 600;
-        margin-bottom: 8px;
-    }
-
-    .dashboard-card-value {
-        font-size: 25px;
-        font-weight: 700;
-        margin-bottom: 5px;
-    }
-
-    .dashboard-card-link {
-        font-size: 12px;
-        color: #6c757d;
-    }
-
-    .section-title {
-        font-weight: 600;
-        margin-bottom: 15px;
-    }
-
 </style>
 
+<div class="dd">
 
-<!-- ===================================================== -->
-<!-- HEADER -->
-<!-- ===================================================== -->
-
-<div class="d-flex justify-content-between align-items-center mb-4">
-
-    <div>
-
-        <h3 class="mb-1">
-            Welcome {{ dealer.name }}
-        </h3>
-
-        <p class="text-muted mb-0">
-            Dealer Dashboard
-        </p>
-
+    <!-- ================= HEADER ================= -->
+    <div class="head">
+        <div>
+            <h2>{{ dealer.name }}</h2>
+            <div class="date">{{ today|date:"l, d M Y" }}</div>
+        </div>
+        {% if not dealer_read_only %}
+        <div class="quick">
+            {% if dealer_perms.SALES.can_add %}<a href="{% url 'dealer_sale_create' %}" class="btn btn-primary btn-sm"><i class="bi bi-receipt"></i> New Sale</a>{% endif %}
+            {% if dealer_perms.VEHICLE.can_add %}<a href="{% url 'vehicle_dispatch_create' %}" class="btn btn-outline-primary btn-sm"><i class="bi bi-truck"></i> Vehicle Dispatch</a>{% endif %}
+            {% if dealer_perms.CUSTOMER.can_add %}<a href="{% url 'dealer_customer_payment_create' %}" class="btn btn-outline-primary btn-sm"><i class="bi bi-cash-coin"></i> Receive Payment</a>{% endif %}
+        </div>
+        {% endif %}
     </div>
 
-</div>
-
-
-<!-- ===================================================== -->
-<!-- FINANCIAL SUMMARY -->
-<!-- ===================================================== -->
-
-<div class="row g-3">
-
-
-    <!-- Outstanding -->
-    <div class="col-xl-3 col-md-6">
-
-        <a href="{% url 'dealer_customer_ledger_list' %}"
-           class="dashboard-card">
-
-            <div class="card-box text-center">
-
-                <div class="dashboard-card-title text-muted">
-                    Outstanding Amount
-                </div>
-
-                <div class="dashboard-card-value text-danger">
-
-                    Rs. {{ current_balance }}
-
-                </div>
-
-                <div class="dashboard-card-link">
-
-                    View Customer Ledger →
-
-                </div>
-
-            </div>
-
+    {% if pending_dispatches or open_vehicle_dispatches %}
+    <div class="d-flex flex-wrap gap-2 mt-3 alert-row">
+        {% if pending_dispatches %}
+        <a href="{% url 'dealer_dispatch_list' %}" class="badge rounded-pill text-bg-warning p-2">
+            <i class="bi bi-box-seam"></i> {{ pending_dispatches }} company dispatch{{ pending_dispatches|pluralize:"es" }} to receive
         </a>
-
-    </div>
-
-
-    <!-- Today's Sales -->
-    <div class="col-xl-3 col-md-6">
-
-        <a href="{% url 'dealer_sale_list' %}"
-           class="dashboard-card">
-
-            <div class="card-box text-center">
-
-                <div class="dashboard-card-title text-muted">
-                    Today's Sales
-                </div>
-
-                <div class="dashboard-card-value text-success">
-
-                    Rs. {{ today_sales }}
-
-                </div>
-
-                <div class="dashboard-card-link">
-
-                    View Sales →
-
-                </div>
-
-            </div>
-
+        {% endif %}
+        {% if open_vehicle_dispatches %}
+        <a href="{% url 'vehicle_dispatch_list' %}" class="badge rounded-pill text-bg-info p-2">
+            <i class="bi bi-truck"></i> {{ open_vehicle_dispatches }} vehicle dispatch{{ open_vehicle_dispatches|pluralize:"es" }} still open
         </a>
-
+        {% endif %}
     </div>
+    {% endif %}
 
+    <!-- ================= TODAY ================= -->
+    <div class="section-title">Today</div>
 
-    <!-- Monthly Sales -->
-    <div class="col-xl-3 col-md-6">
+    <div class="row g-3">
 
-        <a href="{% url 'dealer_sale_list' %}"
-           class="dashboard-card">
-
-            <div class="card-box text-center">
-
-                <div class="dashboard-card-title text-muted">
-                    Monthly Sales
+        <div class="col-12 col-xl-5">
+            <div class="panel hero">
+                <div class="label">Today's total (sales + dues collected)</div>
+                <div class="big">Rs. {{ t.total|floatformat:2|intcomma }}</div>
+                <div class="parts">
+                    <div class="part"><small>Counter sales</small><strong>Rs. {{ t.counter|floatformat:2|intcomma }}</strong></div>
+                    <div class="part"><small>Vehicle sales</small><strong>Rs. {{ t.vehicle|floatformat:2|intcomma }}</strong></div>
+                    <div class="part"><small>Dues collected</small><strong>Rs. {{ t.dues|floatformat:2|intcomma }}</strong></div>
                 </div>
-
-                <div class="dashboard-card-value text-primary">
-
-                    Rs. {{ month_sales }}
-
-                </div>
-
-                <div class="dashboard-card-link">
-
-                    View Sales →
-
-                </div>
-
             </div>
+        </div>
 
-        </a>
-
-    </div>
-
-
-    <!-- Payments -->
-    <div class="col-xl-3 col-md-6">
-
-        <a href="{% url 'dealer_customer_payment_list' %}"
-           class="dashboard-card">
-
-            <div class="card-box text-center">
-
-                <div class="dashboard-card-title text-muted">
-                    Total Payments
+        <div class="col-12 col-xl-7">
+            <div class="row g-3">
+                <div class="col-6">
+                    <div class="panel stat">
+                        <span class="icon"><i class="bi bi-shop"></i></span>
+                        <small>Counter sales</small>
+                        <div class="value">Rs. {{ t.counter|floatformat:2|intcomma }}</div>
+                        <div class="sub">{{ t.counter_invoices }} invoice{{ t.counter_invoices|pluralize }}{% if t.counter_returns %} · Rs. {{ t.counter_returns|floatformat:2|intcomma }} returned{% endif %}</div>
+                    </div>
                 </div>
-
-                <div class="dashboard-card-value text-info">
-
-                    Rs. {{ total_payments }}
-
+                <div class="col-6">
+                    <div class="panel stat">
+                        <span class="icon"><i class="bi bi-truck"></i></span>
+                        <small>Vehicle sales</small>
+                        <div class="value">Rs. {{ t.vehicle|floatformat:2|intcomma }}</div>
+                        <div class="sub">Cash {{ t.vehicle_cash|floatformat:0|intcomma }} · Fonepay {{ t.vehicle_fonepay|floatformat:0|intcomma }} · Credit {{ t.vehicle_credit|floatformat:0|intcomma }}</div>
+                    </div>
                 </div>
-
-                <div class="dashboard-card-link">
-
-                    View Payments →
-
+                <div class="col-6">
+                    <div class="panel stat">
+                        <span class="icon"><i class="bi bi-cash-coin"></i></span>
+                        <small>Dues collected</small>
+                        <div class="value">Rs. {{ t.dues|floatformat:2|intcomma }}</div>
+                        <div class="sub">{{ t.dues_count }} payment{{ t.dues_count|pluralize }} against old balance</div>
+                    </div>
                 </div>
-
+                <div class="col-6">
+                    <div class="panel stat">
+                        <span class="icon"><i class="bi bi-wallet2"></i></span>
+                        <small>Money received today</small>
+                        <div class="value">Rs. {{ t.received|floatformat:2|intcomma }}</div>
+                        <div class="sub">Rs. {{ t.credit_given|floatformat:2|intcomma }} given on credit</div>
+                    </div>
+                </div>
             </div>
-
-        </a>
-
-    </div>
-
-</div>
-
-
-<br>
-
-
-<!-- ===================================================== -->
-<!-- SALES SUMMARY -->
-<!-- ===================================================== -->
-
-<h5 class="section-title">
-    Sales Summary
-</h5>
-
-<div class="row g-3">
-
-
-    <!-- Dealer Sales -->
-    <div class="col-lg-4 col-md-6">
-
-        <a href="{% url 'dealer_sale_list' %}"
-           class="dashboard-card">
-
-            <div class="card-box text-center">
-
-                <div class="dashboard-card-title text-muted">
-
-                    Dealer Counter Sales
-
-                </div>
-
-                <div class="dashboard-card-value text-primary">
-
-                    Rs. {{ dealer_total_sales }}
-
-                </div>
-
-                <div class="dashboard-card-link">
-
-                    View Dealer Sales →
-
-                </div>
-
-            </div>
-
-        </a>
-
-    </div>
-
-
-    <!-- Vehicle Sales -->
-    <div class="col-lg-4 col-md-6">
-
-        <a href="{% url 'dealer_sales_report' %}"
-           class="dashboard-card">
-
-            <div class="card-box text-center">
-
-                <div class="dashboard-card-title text-muted">
-
-                    Vehicle Sales
-
-                </div>
-
-                <div class="dashboard-card-value text-warning">
-
-                    Rs. {{ vehicle_total_sales }}
-
-                </div>
-
-                <div class="dashboard-card-link">
-
-                    View Sales Report →
-
-                </div>
-
-            </div>
-
-        </a>
-
-    </div>
-
-
-    <!-- Total Sales -->
-    <div class="col-lg-4 col-md-12">
-
-        <a href="{% url 'dealer_sales_report' %}"
-           class="dashboard-card">
-
-            <div class="card-box text-center border border-success">
-
-                <div class="dashboard-card-title text-muted">
-
-                    Total Sales
-
-                </div>
-
-                <div class="dashboard-card-value text-success">
-
-                    Rs. {{ total_sales }}
-
-                </div>
-
-                <div class="dashboard-card-link">
-
-                    Dealer + Vehicle Sales →
-
-                </div>
-
-            </div>
-
-        </a>
-
-    </div>
-
-</div>
-
-
-<br>
-
-
-<!-- ===================================================== -->
-<!-- INVENTORY SUMMARY -->
-<!-- ===================================================== -->
-
-<h5 class="section-title">
-    Inventory & Vehicles
-</h5>
-
-<div class="row g-3">
-
-
-    <!-- Products -->
-    <div class="col-xl-3 col-md-6">
-
-        <a href="{% url 'dealer_stock_list' %}"
-           class="dashboard-card">
-
-            <div class="card-box text-center">
-
-                <div class="dashboard-card-title text-muted">
-
-                    Total Products
-
-                </div>
-
-                <div class="dashboard-card-value">
-
-                    {{ total_products }}
-
-                </div>
-
-                <div class="dashboard-card-link">
-
-                    View Stock →
-
-                </div>
-
-            </div>
-
-        </a>
-
-    </div>
-
-
-    <!-- Stock Quantity -->
-    <div class="col-xl-3 col-md-6">
-
-        <a href="{% url 'dealer_stock_list' %}"
-           class="dashboard-card">
-
-            <div class="card-box text-center">
-
-                <div class="dashboard-card-title text-muted">
-
-                    Stock Quantity
-
-                </div>
-
-                <div class="dashboard-card-value">
-
-                    {{ total_stock_qty }}
-
-                </div>
-
-                <div class="dashboard-card-link">
-
-                    View Inventory →
-
-                </div>
-
-            </div>
-
-        </a>
-
-    </div>
-
-
-    <!-- Vehicles -->
-    <div class="col-xl-3 col-md-6">
-
-        <a href="{% url 'vehicle_list' %}"
-           class="dashboard-card">
-
-            <div class="card-box text-center">
-
-                <div class="dashboard-card-title text-muted">
-
-                    Vehicles
-
-                </div>
-
-                <div class="dashboard-card-value">
-
-                    {{ total_vehicles }}
-
-                </div>
-
-                <div class="dashboard-card-link">
-
-                    View Vehicles →
-
-                </div>
-
-            </div>
-
-        </a>
-
-    </div>
-
-
-    <!-- Open Dispatch -->
-    <div class="col-xl-3 col-md-6">
-
-        <a href="{% url 'vehicle_dispatch_list' %}"
-           class="dashboard-card">
-
-            <div class="card-box text-center">
-
-                <div class="dashboard-card-title text-muted">
-
-                    Open Dispatch
-
-                </div>
-
-                <div class="dashboard-card-value text-warning">
-
-                    {{ open_dispatches }}
-
-                </div>
-
-                <div class="dashboard-card-link">
-
-                    View Dispatches →
-
-                </div>
-
-            </div>
-
-        </a>
-
-    </div>
-
-</div>
-
-
-<br>
-
-
-<!-- ===================================================== -->
-<!-- OPERATIONAL SUMMARY -->
-<!-- ===================================================== -->
-
-<h5 class="section-title">
-    Operational Summary
-</h5>
-
-<div class="row g-3">
-
-
-    <!-- Sales Returns -->
-    <div class="col-xl-3 col-md-6">
-
-        <a href="{% url 'dealer_sales_return_list' %}"
-           class="dashboard-card">
-
-            <div class="card-box text-center">
-
-                <div class="dashboard-card-title text-muted">
-
-                    Sales Return
-
-                </div>
-
-                <div class="dashboard-card-value">
-
-                    {{ total_returns }}
-
-                </div>
-
-                <div class="dashboard-card-link">
-
-                    View Returns →
-
-                </div>
-
-            </div>
-
-        </a>
-
-    </div>
-
-
-    <!-- Sponsor -->
-    <div class="col-xl-3 col-md-6">
-
-        <a href="{% url 'sponsor_list' %}"
-           class="dashboard-card">
-
-            <div class="card-box text-center">
-
-                <div class="dashboard-card-title text-muted">
-
-                    Sponsor Qty
-
-                </div>
-
-                <div class="dashboard-card-value">
-
-                    {{ sponsor_qty }}
-
-                </div>
-
-                <div class="dashboard-card-link">
-
-                    View Sponsors →
-
-                </div>
-
-            </div>
-
-        </a>
-
-    </div>
-
-
-    <!-- Breakage -->
-    <div class="col-xl-3 col-md-6">
-
-        <a href="{% url 'vehicle_dispatch_list' %}"
-           class="dashboard-card">
-
-            <div class="card-box text-center">
-
-                <div class="dashboard-card-title text-muted">
-
-                    Breakage Qty
-
-                </div>
-
-                <div class="dashboard-card-value text-danger">
-
-                    {{ breakage_qty }}
-
-                </div>
-
-                <div class="dashboard-card-link">
-
-                    View Dispatches →
-
-                </div>
-
-            </div>
-
-        </a>
-
-    </div>
-
-
-    <!-- Leakage -->
-    <div class="col-xl-3 col-md-6">
-
-        <a href="{% url 'vehicle_dispatch_list' %}"
-           class="dashboard-card">
-
-            <div class="card-box text-center">
-
-                <div class="dashboard-card-title text-muted">
-
-                    Leakage Qty
-
-                </div>
-
-                <div class="dashboard-card-value text-danger">
-
-                    {{ leakage_qty }}
-
-                </div>
-
-                <div class="dashboard-card-link">
-
-                    View Dispatches →
-
-                </div>
-
-            </div>
-
-        </a>
-
-    </div>
-
-</div>
-
-
-<br>
-
-
-<!-- ===================================================== -->
-<!-- RECENT SALES + QUICK ACTIONS -->
-<!-- ===================================================== -->
-
-<div class="row g-3">
-
-
-    <!-- Recent Sales -->
-
-    <div class="col-lg-8">
-
-        <div class="card-box">
-
-            <div class="d-flex justify-content-between align-items-center mb-3">
-
-                <h5 class="mb-0">
-                    Recent Dealer Sales
-                </h5>
-
-                <a href="{% url 'dealer_sale_list' %}"
-                   class="btn btn-sm btn-outline-primary">
-
-                    View All
-
-                </a>
-
-            </div>
-
-
-            <div class="table-responsive">
-
-                <table class="table table-striped table-bordered mb-0">
-
-                    <thead class="table-light">
-
-                        <tr>
-
-                            <th>Invoice</th>
-
-                            <th>Customer</th>
-
-                            <th>Total</th>
-
-                            <th>Due</th>
-
-                        </tr>
-
-                    </thead>
-
-
-                    <tbody>
-
-                    {% for sale in recent_sales %}
-
-                        <tr>
-
-                            <td>
-
-                                {{ sale.invoice_no }}
-
-                            </td>
-
-
-                            <td>
-
-                                {{ sale.customer.name }}
-
-                            </td>
-
-
-                            <td>
-
-                                Rs. {{ sale.total_amount }}
-
-                            </td>
-
-
-                            <td class="text-danger">
-
-                                Rs. {{ sale.due_amount }}
-
-                            </td>
-
-                        </tr>
-
-                    {% empty %}
-
-                        <tr>
-
-                            <td colspan="4"
-                                class="text-center">
-
-                                No Sales Available
-
-                            </td>
-
-                        </tr>
-
-                    {% endfor %}
-
-                    </tbody>
-
-                </table>
-
-            </div>
-
         </div>
 
     </div>
 
+    <!-- ================= SALES OVERVIEW ================= -->
+    <div class="section-title">Sales overview</div>
 
-    <!-- Quick Actions -->
-
-    <div class="col-lg-4">
-
-        <div class="card-box">
-
-            <h5 class="mb-3">
-
-                Quick Actions
-
-            </h5>
-
-
-            <a href="{% url 'dealer_sale_create' %}"
-               class="btn btn-success w-100 mb-2">
-
-                + New Sale
-
-            </a>
-
-
-            <a href="{% url 'vehicle_dispatch_create' %}"
-               class="btn btn-primary w-100 mb-2">
-
-                + Vehicle Dispatch
-
-            </a>
-
-
-            <a href="{% url 'dealer_customer_payment_create' %}"
-               class="btn btn-warning w-100 mb-2">
-
-                + Customer Payment
-
-            </a>
-
-
-            <a href="{% url 'sponsor_create' %}"
-               class="btn btn-info w-100 mb-2">
-
-                + Give Sponsor
-
-            </a>
-
+    <div class="panel">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div>
+                <h6 class="mb-0 fw-bold">{{ range_label }}</h6>
+                <small class="text-muted">{{ range_start|date:"d M Y" }} – {{ range_end|date:"d M Y" }}</small>
+            </div>
+            <div class="tabs" role="tablist">
+                <a href="?range=week" class="{% if range == 'week' %}active{% endif %}">Weekly</a>
+                <a href="?range=month" class="{% if range == 'month' %}active{% endif %}">Monthly</a>
+                <a href="?range=year" class="{% if range == 'year' %}active{% endif %}">Fiscal year</a>
+            </div>
         </div>
 
-    </div>
-
-</div>
-
-
-<br>
-
-
-<!-- ===================================================== -->
-<!-- LOW STOCK + OUTSTANDING CUSTOMERS -->
-<!-- ===================================================== -->
-
-<div class="row g-3">
-
-
-    <!-- Low Stock -->
-
-    <div class="col-lg-6">
-
-        <div class="card-box">
-
-            <div class="d-flex justify-content-between align-items-center mb-3">
-
-                <h5 class="mb-0">
-
-                    Low Stock Alert
-
-                </h5>
-
-
-                <a href="{% url 'dealer_stock_list' %}"
-                   class="btn btn-sm btn-outline-danger">
-
-                    View Stock
-
-                </a>
-
-            </div>
-
-
-            <div class="table-responsive">
-
-                <table class="table table-bordered mb-0">
-
-                    <thead>
-
-                        <tr>
-
-                            <th>Product</th>
-
-                            <th>Stock</th>
-
-                        </tr>
-
-                    </thead>
-
-
-                    <tbody>
-
-                    {% for stock in low_stock %}
-
-                        <tr>
-
-                            <td>
-
-                                {{ stock.product.name }}
-
-                            </td>
-
-
-                            <td class="text-danger">
-
-                                {{ stock.quantity }}
-
-                            </td>
-
-                        </tr>
-
-                    {% empty %}
-
-                        <tr>
-
-                            <td colspan="2"
-                                class="text-center">
-
-                                No Low Stock Products
-
-                            </td>
-
-                        </tr>
-
-                    {% endfor %}
-
-                    </tbody>
-
-                </table>
-
-            </div>
-
+        <div class="range-totals">
+            <div><small>Counter sales</small><strong>Rs. {{ range_totals.counter|floatformat:2|intcomma }}</strong></div>
+            <div><small>Vehicle sales</small><strong>Rs. {{ range_totals.vehicle|floatformat:2|intcomma }}</strong></div>
+            <div><small>Dues collected</small><strong>Rs. {{ range_totals.dues|floatformat:2|intcomma }}</strong></div>
+            <div class="grand"><small>Total</small><strong>Rs. {{ range_totals.total|floatformat:2|intcomma }}</strong></div>
         </div>
 
+        <div class="chart-wrap">
+        {% if not range_totals.total %}<div class="chart-empty">No sales or collections in this period yet.</div>{% endif %}
+        <div class="chart {% if series|length > 14 %}many{% endif %}" aria-label="Total per {% if monthly %}month{% else %}day{% endif %}">
+            {% for r in series %}
+            <div class="col {% if not monthly and r.date == today %}today{% endif %}" tabindex="0">
+                <div class="bar {% if not r.height %}zero{% endif %}" style="height: {% if r.height %}{{ r.height }}%{% else %}0{% endif %};"></div>
+                <div class="tip">
+                    <strong>{% if monthly %}{{ r.date|date:"M Y" }}{% else %}{{ r.date|date:"D, d M" }}{% endif %}</strong><br>
+                    Counter: Rs. {{ r.counter|floatformat:2|intcomma }}<br>
+                    Vehicle: Rs. {{ r.vehicle|floatformat:2|intcomma }}<br>
+                    Dues collected: Rs. {{ r.dues|floatformat:2|intcomma }}<br>
+                    <strong>Total: Rs. {{ r.total|floatformat:2|intcomma }}</strong>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        <div class="xlabels">
+            {% for r in series %}
+            <span>{% if monthly %}{{ r.date|date:"M" }}{% elif range == 'week' %}{{ r.date|date:"D" }}{% elif r.date.day == 1 or r.date.day|divisibleby:5 %}{{ r.date|date:"j" }}{% endif %}</span>
+            {% endfor %}
+        </div>
+        </div>
+        <div class="chart-note">Bars show the total (sales + dues collected) per {% if monthly %}month{% else %}day{% endif %}. Hover or tap a bar for the breakdown.</div>
+
+        <details class="mt-2">
+            <summary class="small text-primary" style="cursor:pointer;">Show as table</summary>
+            <div class="table-responsive mt-2">
+            <table class="table table-sm align-middle mb-0">
+                <thead class="table-light">
+                    <tr><th>{% if monthly %}Month{% else %}Date{% endif %}</th><th class="text-end">Counter</th><th class="text-end">Vehicle</th><th class="text-end">Dues collected</th><th class="text-end">Total</th></tr>
+                </thead>
+                <tbody>
+                {% for r in series %}
+                    <tr>
+                        <td>{% if monthly %}{{ r.date|date:"M Y" }}{% else %}{{ r.date|date:"D, d M" }}{% endif %}</td>
+                        <td class="text-end">{{ r.counter|floatformat:2|intcomma }}</td>
+                        <td class="text-end">{{ r.vehicle|floatformat:2|intcomma }}</td>
+                        <td class="text-end">{{ r.dues|floatformat:2|intcomma }}</td>
+                        <td class="text-end fw-semibold">{{ r.total|floatformat:2|intcomma }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            </div>
+        </details>
     </div>
 
+    <!-- ================= POSITION ================= -->
+    <div class="section-title">Where you stand</div>
 
-    <!-- Outstanding Customers -->
-
-    <div class="col-lg-6">
-
-        <div class="card-box">
-
-            <div class="d-flex justify-content-between align-items-center mb-3">
-
-                <h5 class="mb-0">
-
-                    Top Outstanding Customers
-
-                </h5>
-
-
-                <a href="{% url 'dealer_customer_ledger_list' %}"
-                   class="btn btn-sm btn-outline-danger">
-
-                    View Ledger
-
-                </a>
-
+    <div class="row g-3">
+        <div class="col-12 col-sm-4">
+            <div class="panel stat">
+                <small>Customers owe you</small>
+                <div class="value">Rs. {{ customers_owe|floatformat:2|intcomma }}</div>
+                {% if dealer_perms.CUSTOMER.can_view %}<a href="{% url 'dealer_outstanding_report' %}" class="sub">Outstanding report</a>{% endif %}
             </div>
-
-
-            <div class="table-responsive">
-
-                <table class="table table-bordered mb-0">
-
-                    <thead>
-
-                        <tr>
-
-                            <th>Customer</th>
-
-                            <th>Due</th>
-
-                        </tr>
-
-                    </thead>
-
-
-                    <tbody>
-
-                    {% for customer in top_due_customers %}
-
-                        <tr>
-
-                            <td>
-
-                                {{ customer.name }}
-
-                            </td>
-
-
-                            <td class="text-danger">
-
-                                Rs. {{ customer.total_due|default:0 }}
-
-                            </td>
-
-                        </tr>
-
-                    {% empty %}
-
-                        <tr>
-
-                            <td colspan="2"
-                                class="text-center">
-
-                                No Outstanding Customers
-
-                            </td>
-
-                        </tr>
-
-                    {% endfor %}
-
-                    </tbody>
-
-                </table>
-
+        </div>
+        <div class="col-12 col-sm-4">
+            <div class="panel stat">
+                <small>You owe the company</small>
+                <div class="value {% if owe_company > 0 %}text-danger{% endif %}">Rs. {{ owe_company|floatformat:2|intcomma }}</div>
+                {% if dealer_perms.COMPANY_ACCOUNT.can_view %}<a href="{% url 'company_ledger' %}" class="sub">Company ledger</a>{% endif %}
             </div>
+        </div>
+        <div class="col-12 col-sm-4">
+            <div class="panel stat">
+                <small>Stock value</small>
+                <div class="value">Rs. {{ stock_value|floatformat:2|intcomma }}</div>
+                <div class="sub">{{ stock_products }} product{{ stock_products|pluralize }} in stock</div>
+            </div>
+        </div>
+    </div>
 
+    <!-- ================= LISTS ================= -->
+    <div class="row g-3 mt-1">
+
+        <div class="col-12 col-lg-5">
+            <div class="panel">
+                <div class="panel-head">
+                    <h6>Recent counter sales</h6>
+                    {% if dealer_perms.SALES.can_view %}<a href="{% url 'dealer_sale_list' %}">View all</a>{% endif %}
+                </div>
+                <ul class="list">
+                {% for s in recent_sales %}
+                    <li>
+                        <span>{{ s.customer.name }}<br><span class="muted">{{ s.invoice_no }} · {{ s.sale_date|date:"d M" }}</span></span>
+                        <span class="text-end">Rs. {{ s.total_amount|floatformat:2|intcomma }}<br>
+                            {% if s.due_amount > 0 %}<span class="muted text-danger">due {{ s.due_amount|floatformat:0|intcomma }}</span>{% else %}<span class="muted text-success">paid</span>{% endif %}
+                        </span>
+                    </li>
+                {% empty %}
+                    <li class="text-muted">No sales yet.</li>
+                {% endfor %}
+                </ul>
+            </div>
+        </div>
+
+        <div class="col-12 col-md-6 col-lg-4">
+            <div class="panel">
+                <div class="panel-head">
+                    <h6>Customers who owe most</h6>
+                    {% if dealer_perms.CUSTOMER.can_view %}<a href="{% url 'dealer_customer_ledger_list' %}">Ledgers</a>{% endif %}
+                </div>
+                <ul class="list">
+                {% for c in top_due_customers %}
+                    <li>
+                        <span>{{ c.name }}{% if c.phone %}<br><span class="muted">{{ c.phone }}</span>{% endif %}</span>
+                        <span class="text-danger fw-semibold">Rs. {{ c.balance|floatformat:2|intcomma }}</span>
+                    </li>
+                {% empty %}
+                    <li class="text-muted">Nobody owes you anything.</li>
+                {% endfor %}
+                </ul>
+            </div>
+        </div>
+
+        <div class="col-12 col-md-6 col-lg-3">
+            <div class="panel">
+                <div class="panel-head">
+                    <h6>Low stock</h6>
+                    {% if dealer_perms.STOCK.can_view %}<a href="{% url 'dealer_stock_list' %}">Stock</a>{% endif %}
+                </div>
+                <ul class="list">
+                {% for s in low_stock %}
+                    <li>
+                        <span>{{ s.product.name }}</span>
+                        <span class="{% if s.quantity <= 0 %}text-danger{% else %}text-warning{% endif %} fw-semibold">{{ s.quantity|floatformat:0 }}</span>
+                    </li>
+                {% empty %}
+                    <li class="text-muted">All products have more than 10 left.</li>
+                {% endfor %}
+                </ul>
+            </div>
         </div>
 
     </div>

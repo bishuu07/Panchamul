@@ -498,6 +498,7 @@
                         <th>Product</th>
                         <th>Quantity</th>
                         <th>Remarks</th>
+                        <th></th>
 
                     </tr>
 
@@ -595,13 +596,26 @@
 
                         </td>
 
+                        <td class="text-nowrap">
+                            {% if s.source == 'DEALER' %}
+                            <a href="{% url 'sponsor_edit' s.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
+                            <form method="post" action="{% url 'sponsor_delete' s.pk %}" class="d-inline"
+                                  onsubmit="return confirm('Delete this sponsor? The goods go back to your stock.')">
+                                {% csrf_token %}
+                                <button class="btn btn-sm btn-outline-danger">Delete</button>
+                            </form>
+                            {% else %}
+                            <span class="text-muted small">From trip</span>
+                            {% endif %}
+                        </td>
+
                     </tr>
 
                     {% empty %}
 
                     <tr>
 
-                        <td colspan="8" class="empty-state">
+                        <td colspan="9" class="empty-state">
 
                             <div class="empty-icon">
                                 📋

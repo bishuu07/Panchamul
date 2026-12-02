@@ -1,12 +1,17 @@
 from decimal import Decimal
 
-from django.contrib.auth.decorators import login_required
+from accounts.decorators import company_required, dealer_required
+from dealers.models import DealerProfile
+from django.contrib import messages
 from django.db.models import Sum
 from django.shortcuts import (
     get_object_or_404,
     redirect,
     render,
 )
+
+from fiscal.forms import closed_period_message
+from fiscal.services import closed_year_for
 
 from .forms import (
     CompanyExpenseForm,
@@ -20,7 +25,7 @@ from .models import (
 
 
 
-@login_required
+@company_required('EXPENSE', 'can_view')
 def company_expense_list(request):
 
     expenses = (
@@ -46,7 +51,7 @@ def company_expense_list(request):
     )
 
 
-@login_required
+@company_required('EXPENSE', 'can_add')
 def company_expense_create(request):
 
     if request.method == "POST":
@@ -81,13 +86,19 @@ def company_expense_create(request):
     )
 
 
-@login_required
+@company_required('EXPENSE', 'can_edit')
 def company_expense_edit(request, pk):
 
     expense = get_object_or_404(
         CompanyExpense,
         pk=pk
     )
+
+    closed = closed_year_for(expense.expense_date)
+
+    if closed:
+        messages.error(request, closed_period_message(closed))
+        return redirect("company_expense_list")
 
     if request.method == "POST":
 
@@ -120,13 +131,19 @@ def company_expense_edit(request, pk):
     )
 
 
-@login_required
+@company_required('EXPENSE', 'can_delete')
 def company_expense_delete(request, pk):
 
     expense = get_object_or_404(
         CompanyExpense,
         pk=pk
     )
+
+    closed = closed_year_for(expense.expense_date)
+
+    if closed:
+        messages.error(request, closed_period_message(closed))
+        return redirect("company_expense_list")
 
     if request.method == "POST":
 
@@ -145,7 +162,7 @@ def company_expense_delete(request, pk):
     )
 
 
-@login_required
+@company_required('EXPENSE', 'can_view')
 def company_expense_report(request):
 
     expenses = (
@@ -185,16 +202,13 @@ def company_expense_report(request):
 
 
 
-#dealer expenses view
-from dealers.models import Dealer
-from dealers.models import DealerProfile
-@login_required
+# =====================================================
+# DEALER EXPENSES
+# =====================================================
+@dealer_required('EXPENSE', 'can_view')
 def dealer_expense_list(request):
 
-    profile = get_object_or_404(
-        DealerProfile,
-        admin_user=request.user
-    )
+    profile = request.dealer_profile
 
     dealer = profile.dealer
 
@@ -222,13 +236,10 @@ def dealer_expense_list(request):
     )
 
 
-@login_required
+@dealer_required('EXPENSE', 'can_add')
 def dealer_expense_create(request):
 
-    profile = get_object_or_404(
-        DealerProfile,
-        admin_user=request.user
-    )
+    profile = request.dealer_profile
 
     dealer = profile.dealer
 
@@ -268,13 +279,10 @@ def dealer_expense_create(request):
     )
 
 
-@login_required
+@dealer_required('EXPENSE', 'can_edit')
 def dealer_expense_edit(request, pk):
 
-    profile = get_object_or_404(
-        DealerProfile,
-        admin_user=request.user
-    )
+    profile = request.dealer_profile
 
     expense = get_object_or_404(
         DealerExpense,
@@ -313,13 +321,10 @@ def dealer_expense_edit(request, pk):
     )
 
 
-@login_required
+@dealer_required('EXPENSE', 'can_delete')
 def dealer_expense_delete(request, pk):
 
-    profile = get_object_or_404(
-        DealerProfile,
-        admin_user=request.user
-    )
+    profile = request.dealer_profile
 
     expense = get_object_or_404(
         DealerExpense,
@@ -344,13 +349,10 @@ def dealer_expense_delete(request, pk):
     )
 
 
-@login_required
+@dealer_required('EXPENSE', 'can_view')
 def dealer_expense_report(request):
 
-    profile = get_object_or_404(
-        DealerProfile,
-        admin_user=request.user
-    )
+    profile = request.dealer_profile
 
     dealer = profile.dealer
 

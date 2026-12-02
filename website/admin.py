@@ -11,6 +11,10 @@ from .models import (
 @admin.register(CompanyInfo)
 class CompanyInfoAdmin(admin.ModelAdmin):
 
+    # The website uses a single company record.
+    def has_add_permission(self, request):
+        return not CompanyInfo.objects.exists()
+
     list_display = (
         "company_name",
         "phone",
@@ -44,12 +48,14 @@ class WebsiteGalleryAdmin(admin.ModelAdmin):
 
     list_display = (
         "title",
+        "category",
         "is_active",
         "display_order",
         "created_at",
     )
 
     list_filter = (
+        "category",
         "is_active",
     )
 
