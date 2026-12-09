@@ -280,6 +280,15 @@ class RawMaterialPurchase(models.Model):
 
     purchase_date = models.DateField()
 
+    # Off for bills that are not stock, e.g. food or other expenses.
+    # Their items have a description instead of a raw material, so they
+    # never touch stock, but they still count in the supplier's balance.
+    manage_stock = models.BooleanField(
+        default=True,
+        verbose_name='Manage stock',
+        help_text='Untick for bills that should not go into stock (e.g. food bills).'
+    )
+
     remarks = models.TextField(
         blank=True,
         null=True
@@ -390,9 +399,20 @@ class RawMaterialPurchaseItem(StockMovementMixin, models.Model):
         related_name='items'
     )
 
+    # Empty for non-stock bills (purchase.manage_stock = False). With no
+    # material, StockMovementMixin has nothing to move, so stock and the
+    # material ledger are left alone.
     raw_material = models.ForeignKey(
         RawMaterial,
-        on_delete=models.CASCADE
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True
+    )
+
+    # What was bought on a non-stock bill, e.g. "Staff lunch".
+    description = models.CharField(
+        max_length=200,
+        blank=True
     )
 
     quantity = models.DecimalField(
@@ -410,8 +430,12 @@ class RawMaterialPurchaseItem(StockMovementMixin, models.Model):
         decimal_places=2
     )
 
+    @property
+    def item_name(self):
+        return self.raw_material.name if self.raw_material_id else self.description
+
     def __str__(self):
-        return self.raw_material.name
+        return self.item_name
 
 
 class MaterialIssue(models.Model):

@@ -23,13 +23,18 @@
 
         <h5>Purchase Items</h5>
 
+        <div id="non-stock-note" class="alert alert-warning small py-2" style="display:none">
+            <strong>Non-stock bill:</strong> these items will <u>not</u> be added to stock.
+            Type what was bought (e.g. "Staff lunch"). The amount still goes to the supplier's balance.
+        </div>
+
         <table class="table table-bordered" id="item-table">
 
             <thead>
 
                 <tr>
 
-                    <th>Material</th>
+                    <th id="item-col-title">Material</th>
                     <th>Quantity</th>
                     <th>Rate</th>
                     <th>Action</th>
@@ -75,7 +80,33 @@
 
 <script>
 
-function addRow(material, quantity, rate){
+function manageStock(){
+
+    const box = document.getElementById('id_manage_stock');
+
+    return !box || box.checked;
+
+}
+
+// Stock bills pick a raw material; non-stock bills type a description.
+function applyStockMode(){
+
+    const stock = manageStock();
+
+    document.querySelectorAll('#item-table tbody tr').forEach(function(tr){
+        tr.querySelector('.material').style.display = stock ? '' : 'none';
+        tr.querySelector('.description').style.display = stock ? 'none' : '';
+    });
+
+    document.getElementById('item-col-title').textContent =
+        stock ? 'Material' : 'Description';
+
+    document.getElementById('non-stock-note').style.display =
+        stock ? 'none' : '';
+
+}
+
+function addRow(material, quantity, rate, description){
 
     let row = `
     <tr>
@@ -95,6 +126,14 @@ function addRow(material, quantity, rate){
                 {% endfor %}
 
             </select>
+
+            <input
+                type="text"
+                class="form-control description"
+                maxlength="200"
+                placeholder="e.g. Staff lunch"
+                style="display:none"
+            >
 
         </td>
 
@@ -140,10 +179,15 @@ function addRow(material, quantity, rate){
     let tr = body.lastElementChild;
 
     if (material !== undefined) {
-        tr.querySelector('.material').value = String(material);
+        if (material !== null && material !== '') {
+            tr.querySelector('.material').value = String(material);
+        }
         tr.querySelector('.quantity').value = quantity;
         tr.querySelector('.rate').value = rate;
+        tr.querySelector('.description').value = description || '';
     }
+
+    applyStockMode();
 }
 
 function removeRow(btn){
@@ -162,7 +206,11 @@ function prepareData(){
         '#item-table tbody tr'
     ).forEach(function(row){
 
-        let material = row.querySelector('.material').value;
+        let stock = manageStock();
+
+        let material = stock ? row.querySelector('.material').value : '';
+
+        let description = row.querySelector('.description').value.trim();
 
         let quantity = row.querySelector('.quantity').value.trim();
 
@@ -183,9 +231,20 @@ function prepareData(){
             return;
         }
 
+        if(!stock && description === ""){
+
+            alert("Please enter a description for every item on a non-stock bill.");
+
+            valid = false;
+
+            return;
+        }
+
         items.push({
 
             material: material,
+
+            description: stock ? "" : description,
 
             quantity: quantity,
 
@@ -220,13 +279,25 @@ function prepareData(){
 
 }
 
+document.addEventListener('DOMContentLoaded', function(){
+
+    const box = document.getElementById('id_manage_stock');
+
+    if (box) {
+        box.addEventListener('change', applyStockMode);
+    }
+
+    applyStockMode();
+
+});
+
 </script>
 
 {% if initial_items %}
 {{ initial_items|json_script:"initial-items" }}
 <script>
 JSON.parse(document.getElementById('initial-items').textContent).forEach(function (i) {
-    addRow(i.material, i.quantity, i.rate);
+    addRow(i.material, i.quantity, i.rate, i.description);
 });
 </script>
 {% endif %}

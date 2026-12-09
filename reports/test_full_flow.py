@@ -98,7 +98,7 @@ class FullFlowTest(TestCase):
 
         # 4. Staff buys 100 caps @ 2 and pays 50 now.
         self.post('purchase_create', {
-            'supplier': supplier.pk, 'invoice_number': 'P-1', 'purchase_date': TODAY,
+            'supplier': supplier.pk, 'invoice_number': 'P-1', 'manage_stock': 'on', 'purchase_date': TODAY,
             'paid_amount': '50', 'payment_method': 'CASH',
             'items_json': json.dumps([{'material': cap.pk, 'quantity': '100', 'rate': '2'}]),
         })

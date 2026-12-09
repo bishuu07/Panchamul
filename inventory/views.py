@@ -286,41 +286,21 @@ def purchase_create(request):
             )
 
         # Validate every row before writing anything.
+        error = None
         valid_items = []
 
-        for item in items:
-
-            material = get_object_or_404(
-                RawMaterial,
-                id=item.get('material')
+        try:
+            valid_items = _parse_purchase_items(
+                items, form.cleaned_data.get('manage_stock', True)
             )
+        except _PurchaseProblem as e:
+            error = str(e)
 
-            qty_text = str(item.get('quantity', '')).strip()
-            rate_text = str(item.get('rate', '')).strip()
-
-            if qty_text == '' or rate_text == '':
-                continue
-
-            try:
-                qty = Decimal(qty_text)
-                rate = Decimal(rate_text)
-            except InvalidOperation:
-                continue
-
-            if qty <= 0 or rate < 0:
-                continue
-
-            valid_items.append((material, qty, rate))
-
-        total = sum((q * r for _, q, r in valid_items), Decimal('0'))
+        total = sum((q * r for _, _, q, r in valid_items), Decimal('0'))
 
         paid_amount = form.cleaned_data.get('paid_amount') or Decimal('0')
 
-        error = None
-
-        if not valid_items:
-            error = 'Add at least one item with a quantity and rate.'
-        elif paid_amount > total:
+        if not error and paid_amount > total:
             error = (
                 f'Paid now (Rs. {paid_amount}) cannot be more than the '
                 f'purchase total (Rs. {total}). Record any advance as a '
@@ -334,7 +314,9 @@ def purchase_create(request):
                 {
                     'form': form,
                     'materials': materials,
-                    'error': error
+                    'error': error,
+                    # Keep what was typed so the rows are not lost.
+                    'initial_items': items,
                 }
             )
 
@@ -348,12 +330,14 @@ def purchase_create(request):
 
             purchase.save()
 
-            for material, qty, rate in valid_items:
+            for material, description, qty, rate in valid_items:
 
-                # Adds to raw material stock (see StockMovementMixin).
+                # Adds to raw material stock (see StockMovementMixin);
+                # non-stock rows have no material and move nothing.
                 RawMaterialPurchaseItem.objects.create(
                     purchase=purchase,
                     raw_material=material,
+                    description=description,
                     quantity=qty,
                     rate=rate,
                     amount=qty * rate
@@ -425,17 +409,18 @@ class _PurchaseProblem(Exception):
     pass
 
 
-def _parse_purchase_items(items):
-    """[(material, qty, rate)] from the item rows; skips empty rows."""
+def _parse_purchase_items(items, manage_stock=True):
+    """[(material, description, qty, rate)] from the item rows; skips
+    empty rows.
+
+    Stock bills need a raw material on every row (description is empty).
+    Non-stock bills (e.g. food) need a description instead and have no
+    material, so they never move stock.
+    """
 
     rows = []
 
     for item in items:
-
-        material = RawMaterial.objects.filter(id=item.get('material')).first()
-
-        if material is None:
-            raise _PurchaseProblem('Invalid material selected.')
 
         qty_text = str(item.get('quantity', '')).strip()
         rate_text = str(item.get('rate', '')).strip()
@@ -443,16 +428,31 @@ def _parse_purchase_items(items):
         if qty_text == '' and rate_text == '':
             continue
 
+        if manage_stock:
+            material = RawMaterial.objects.filter(id=item.get('material')).first()
+            if material is None:
+                raise _PurchaseProblem('Invalid material selected.')
+            description = ''
+            label = material.name
+        else:
+            material = None
+            description = str(item.get('description', '')).strip()[:200]
+            if not description:
+                raise _PurchaseProblem(
+                    'Enter a description for every item on a non-stock bill.'
+                )
+            label = description
+
         try:
             qty = Decimal(qty_text)
             rate = Decimal(rate_text)
         except InvalidOperation:
-            raise _PurchaseProblem(f'Invalid quantity or rate for {material.name}.')
+            raise _PurchaseProblem(f'Invalid quantity or rate for {label}.')
 
         if qty <= 0 or rate < 0:
-            raise _PurchaseProblem(f'Invalid quantity or rate for {material.name}.')
+            raise _PurchaseProblem(f'Invalid quantity or rate for {label}.')
 
-        rows.append((material, qty, rate))
+        rows.append((material, description, qty, rate))
 
     if not rows:
         raise _PurchaseProblem('Add at least one item with a quantity and rate.')
@@ -486,7 +486,12 @@ def purchase_edit(request, pk):
     materials = RawMaterial.objects.filter(is_active=True)
 
     current_items = [
-        {'material': i.raw_material_id, 'quantity': str(i.quantity), 'rate': str(i.rate)}
+        {
+            'material': i.raw_material_id,
+            'description': i.description,
+            'quantity': str(i.quantity),
+            'rate': str(i.rate),
+        }
         for i in purchase.items.all()
     ]
 
@@ -494,7 +499,7 @@ def purchase_edit(request, pk):
         return render(request, 'inventory/purchase_create.html', {
             'form': form,
             'materials': materials | RawMaterial.objects.filter(
-                pk__in=[i['material'] for i in current_items]
+                pk__in=[i['material'] for i in current_items if i['material']]
             ),
             'error': error,
             'initial_items': items if items is not None else current_items,
@@ -510,9 +515,11 @@ def purchase_edit(request, pk):
 
         try:
 
-            rows = _parse_purchase_items(items)
+            rows = _parse_purchase_items(
+                items, form.cleaned_data.get('manage_stock', True)
+            )
 
-            total = sum((q * r for _, q, r in rows), Decimal('0'))
+            total = sum((q * r for _, _, q, r in rows), Decimal('0'))
 
             paid = purchase.payments.aggregate(t=Sum('amount'))['t'] or Decimal('0')
 
@@ -539,7 +546,7 @@ def purchase_edit(request, pk):
                     .select_related('purchase', 'purchase__supplier')
                 )
 
-                touched = {i.raw_material_id for i in old_items}
+                touched = {i.raw_material_id for i in old_items if i.raw_material_id}
 
                 # Deleting reverses stock (post_delete signal).
                 for old in old_items:
@@ -547,11 +554,13 @@ def purchase_edit(request, pk):
 
                 form.save()
 
-                for material, qty, rate in rows:
-                    touched.add(material.pk)
+                for material, description, qty, rate in rows:
+                    if material is not None:
+                        touched.add(material.pk)
                     RawMaterialPurchaseItem.objects.create(
                         purchase=purchase,
                         raw_material=material,
+                        description=description,
                         quantity=qty,
                         rate=rate,
                         amount=qty * rate,
@@ -595,7 +604,11 @@ def purchase_delete(request, pk):
 
     try:
         with transaction.atomic():
-            touched = set(purchase.items.values_list('raw_material_id', flat=True))
+            touched = set(
+                purchase.items
+                .filter(raw_material__isnull=False)
+                .values_list('raw_material_id', flat=True)
+            )
             invoice = purchase.invoice_number
             # Each item reverses its own stock when deleted.
             for item in (

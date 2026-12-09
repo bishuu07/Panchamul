@@ -131,6 +131,7 @@ class RawMaterialPurchaseForm(forms.ModelForm):
             'supplier',
             'invoice_number',
             'purchase_date',
+            'manage_stock',
             'remarks'
         ]
 

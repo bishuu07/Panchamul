@@ -31,7 +31,7 @@
                 <tbody>
                 {% for r in by_material %}
                 <tr>
-                    <td>{{ r.raw_material__name }}</td>
+                    <td>{{ r.raw_material__name }}{% if r.non_stock %} <span class="badge bg-secondary">Non-stock</span>{% endif %}</td>
                     <td class="text-end">{{ r.qty }} {{ r.raw_material__unit }}</td>
                     <td class="text-end">{{ r.amount|floatformat:2|intcomma }}</td>
                     <td class="text-end">{{ r.avg_rate|floatformat:2|intcomma }}</td>

@@ -388,6 +388,7 @@ class SupplierPayableTests(Fixtures):
         return self.client.post(reverse('purchase_create'), {
             'supplier': self.supplier.pk,
             'invoice_number': invoice,
+            'manage_stock': 'on',
             'purchase_date': day,
             'paid_amount': paid,
             'payment_method': 'CASH',
@@ -399,6 +400,84 @@ class SupplierPayableTests(Fixtures):
     def balance(self):
         from .payables import supplier_balance
         return supplier_balance(self.supplier)
+
+    def post_non_stock(self, invoice, rows, paid=''):
+        # No 'manage_stock' key: an unticked checkbox is not sent.
+        return self.client.post(reverse('purchase_create'), {
+            'supplier': self.supplier.pk,
+            'invoice_number': invoice,
+            'purchase_date': '2026-08-01',
+            'paid_amount': paid,
+            'payment_method': 'CASH',
+            'items_json': json.dumps(rows),
+        })
+
+    def test_non_stock_bill_skips_stock_but_counts_in_balance(self):
+        from .models import InventoryLedger, RawMaterialPurchaseItem
+        r = self.post_non_stock('FOOD-1', [
+            {'material': '', 'description': 'Staff lunch', 'quantity': '4', 'rate': '250'},
+        ])
+        purchase = RawMaterialPurchase.objects.get(invoice_number='FOOD-1')
+        self.assertRedirects(r, reverse('purchase_detail', args=[purchase.pk]))
+        self.assertFalse(purchase.manage_stock)
+
+        item = RawMaterialPurchaseItem.objects.get(purchase=purchase)
+        self.assertIsNone(item.raw_material)
+        self.assertEqual(item.item_name, 'Staff lunch')
+        self.assertEqual(item.amount, Decimal('1000'))
+
+        self.material.refresh_from_db()
+        self.assertEqual(self.material.current_stock, 0)
+        self.assertFalse(InventoryLedger.objects.exists())
+        self.assertEqual(self.balance(), Decimal('1100'))  # 100 opening + 1000
+
+        detail = self.client.get(reverse('purchase_detail', args=[purchase.pk]))
+        self.assertContains(detail, 'Non-stock bill')
+        self.assertContains(detail, 'Staff lunch')
+
+        # Deleting it leaves stock alone too.
+        self.client.post(reverse('purchase_delete', args=[purchase.pk]))
+        self.assertFalse(RawMaterialPurchase.objects.exists())
+        self.assertEqual(self.balance(), Decimal('100'))
+
+    def test_non_stock_bill_ignores_material_and_needs_description(self):
+        r = self.post_non_stock('FOOD-2', [
+            {'material': self.material.pk, 'description': '', 'quantity': '1', 'rate': '50'},
+        ])
+        self.assertContains(r, 'Enter a description')
+        self.assertFalse(RawMaterialPurchase.objects.exists())
+
+    def test_edit_switches_bill_between_stock_and_non_stock(self):
+        self.post_purchase('INV-9')  # 10 units into stock
+        purchase = RawMaterialPurchase.objects.get(invoice_number='INV-9')
+        self.material.refresh_from_db()
+        self.assertEqual(self.material.current_stock, 10)
+
+        r = self.client.post(reverse('purchase_edit', args=[purchase.pk]), {
+            'supplier': self.supplier.pk,
+            'invoice_number': 'INV-9',
+            'purchase_date': '2026-08-01',
+            'items_json': json.dumps([
+                {'description': 'Snacks', 'quantity': '10', 'rate': '5'},
+            ]),
+        })
+        self.assertRedirects(r, reverse('purchase_detail', args=[purchase.pk]))
+        purchase.refresh_from_db()
+        self.assertFalse(purchase.manage_stock)
+        self.material.refresh_from_db()
+        self.assertEqual(self.material.current_stock, 0)  # stock taken back out
+        self.assertEqual(self.balance(), Decimal('150'))  # amount unchanged
+
+    def test_purchase_report_lists_non_stock_lines(self):
+        self.post_purchase('INV-1')
+        self.post_non_stock('FOOD-1', [
+            {'description': 'Staff lunch', 'quantity': '2', 'rate': '100'},
+        ])
+        r = self.client.get(reverse('reports:purchases'), {
+            'from': '2026-07-16', 'to': '2027-07-15'
+        })
+        self.assertContains(r, 'Staff lunch')
+        self.assertContains(r, 'Non-stock')
 
     def test_credit_purchase_increases_payable(self):
         self.post_purchase('INV-1')                       # 10 x 5 = 50

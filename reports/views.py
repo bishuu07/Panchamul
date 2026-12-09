@@ -109,13 +109,19 @@ def purchase_report(request):
         items = items.filter(purchase__supplier_id=supplier_id)
 
     by_material = list(
-        items.values('raw_material__name', 'raw_material__unit')
+        # Non-stock bill lines (food etc.) have no material; they are
+        # grouped by their description instead.
+        items.values('raw_material__name', 'raw_material__unit', 'description')
         .annotate(qty=Sum('quantity'), amount=Sum('amount'), lines=Count('id'))
-        .order_by('raw_material__name')
+        .order_by('raw_material__name', 'description')
     )
 
     for row in by_material:
         row['avg_rate'] = (row['amount'] / row['qty']) if row['qty'] else ZERO
+        row['non_stock'] = row['raw_material__name'] is None
+        if row['non_stock']:
+            row['raw_material__name'] = row['description']
+            row['raw_material__unit'] = ''
 
     by_supplier = list(
         items.values('purchase__supplier__name')
@@ -126,9 +132,10 @@ def purchase_report(request):
     if _wants_csv(request):
         return csv_response(
             f'purchase_report_{ctx["date_from"]}_{ctx["date_to"]}',
-            ['Material', 'Unit', 'Quantity', 'Amount', 'Average rate', 'Lines'],
+            ['Material', 'Unit', 'Quantity', 'Amount', 'Average rate', 'Lines', 'Stock item'],
             [[r['raw_material__name'], r['raw_material__unit'], r['qty'], r['amount'],
-              round(r['avg_rate'], 2), r['lines']] for r in by_material],
+              round(r['avg_rate'], 2), r['lines'], 'No' if r['non_stock'] else 'Yes']
+             for r in by_material],
         )
 
     from inventory.models import Supplier

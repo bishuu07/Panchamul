@@ -336,7 +336,7 @@ class DocumentCrudTests(Base):
     # -- purchases
     def make_purchase(self, qty='10', rate='2'):
         self.client.post(reverse('purchase_create'), {
-            'supplier': self.supplier.pk, 'invoice_number': 'P-1',
+            'supplier': self.supplier.pk, 'invoice_number': 'P-1', 'manage_stock': 'on',
             'purchase_date': date.today(), 'paid_amount': '0',
             'items_json': json.dumps([{'material': self.material.pk, 'quantity': qty, 'rate': rate}]),
         })
@@ -347,7 +347,7 @@ class DocumentCrudTests(Base):
         self.assertEqual(self.stock(self.material), 10)
 
         r = self.client.post(reverse('purchase_edit', args=[purchase.pk]), {
-            'supplier': self.supplier.pk, 'invoice_number': 'P-1',
+            'supplier': self.supplier.pk, 'invoice_number': 'P-1', 'manage_stock': 'on',
             'purchase_date': date.today(),
             'items_json': json.dumps([{'material': self.material.pk, 'quantity': '6', 'rate': '3'}]),
         })
@@ -360,7 +360,7 @@ class DocumentCrudTests(Base):
         change_material_stock(self.material, -8, entry={'date': date.today()})
 
         r = self.client.post(reverse('purchase_edit', args=[purchase.pk]), {
-            'supplier': self.supplier.pk, 'invoice_number': 'P-1',
+            'supplier': self.supplier.pk, 'invoice_number': 'P-1', 'manage_stock': 'on',
             'purchase_date': date.today(),
             'items_json': json.dumps([{'material': self.material.pk, 'quantity': '5', 'rate': '2'}]),
         })
