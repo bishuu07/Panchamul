@@ -1,4 +1,5 @@
 {% extends 'dashboard/dealer_base.html' %}
+{% load humanize %}
 
 {% block content %}
 
@@ -273,6 +274,85 @@
         font-weight: 700;
 
         color: #1f2937;
+    }
+
+
+    .charged {
+        font-weight: 700;
+        color: #0d6efd;
+    }
+
+    .product-table tfoot td {
+        background: #f8fafc;
+        font-weight: 700;
+        padding: 13px 14px;
+        white-space: nowrap;
+        border-top: 2px solid #e5e7eb;
+    }
+
+
+    /* =========================================
+       DISPATCH REPORT
+    ========================================= */
+
+    .report-card {
+        border: 1px solid #e5e7eb;
+        border-radius: 12px;
+        background: #ffffff;
+        box-shadow: 0 3px 12px rgba(0, 0, 0, 0.04);
+        padding: 20px;
+    }
+
+    .report-table {
+        margin-bottom: 0;
+    }
+
+    .report-table td {
+        padding: 10px 12px;
+        vertical-align: middle;
+    }
+
+    .report-table .report-minus td {
+        color: #b42318;
+    }
+
+    .report-table .report-result td {
+        background: #eef6ff;
+        font-weight: 700;
+        font-size: 16px;
+        color: #0b4fb3;
+        border-top: 2px solid #0d6efd;
+    }
+
+    .report-note {
+        font-size: 12px;
+        color: #6b7280;
+    }
+
+    .report-stat {
+        border-radius: 10px;
+        padding: 12px 14px;
+        background: #f8fafc;
+        border: 1px solid #e5e7eb;
+        height: 100%;
+    }
+
+    .report-stat .label {
+        font-size: 12px;
+        color: #6b7280;
+        font-weight: 600;
+        text-transform: uppercase;
+    }
+
+    .report-stat .value {
+        font-size: 20px;
+        font-weight: 700;
+        color: #1f2937;
+    }
+
+    .product-lines li {
+        margin-bottom: 6px;
+        color: #374151;
     }
 
 
@@ -580,7 +660,9 @@
 
                         <th>Rate</th>
 
-                        <th>Total</th>
+                        <th>Dispatch Total</th>
+
+                        <th>Charged to You</th>
 
                     </tr>
 
@@ -689,7 +771,19 @@
                         <td class="total">
 
                             Rs.
-                            {{ item.amount|default:"0.00"|floatformat:2 }}
+                            {{ item.amount|default:"0.00"|floatformat:2|intcomma }}
+
+                        </td>
+
+
+                        <td class="charged">
+
+                            {% if is_pending %}
+                                <span class="text-muted fw-normal">Pending approval</span>
+                            {% else %}
+                                Rs.
+                                {{ item.charged|floatformat:2|intcomma }}
+                            {% endif %}
 
                         </td>
 
@@ -700,7 +794,7 @@
 
                     <tr>
 
-                        <td colspan="9"
+                        <td colspan="10"
                             class="text-center text-muted py-5">
 
                             No products found for this dispatch.
@@ -713,6 +807,25 @@
 
                 </tbody>
 
+                {% if items %}
+                <tfoot>
+                    <tr>
+                        <td></td>
+                        <td>Total</td>
+                        <td>{{ totals.dispatched_qty }}</td>
+                        <td>{% if is_pending %}-{% else %}{{ totals.received_qty }}{% endif %}</td>
+                        <td>{{ totals.wasted_qty }}</td>
+                        <td>{{ totals.leakage_qty }}</td>
+                        <td>{{ totals.returned_qty }}</td>
+                        <td></td>
+                        <td class="total">Rs. {{ totals.dispatched_amount|floatformat:2|intcomma }}</td>
+                        <td class="charged">
+                            {% if is_pending %}-{% else %}Rs. {{ dispatch.charged_amount|floatformat:2|intcomma }}{% endif %}
+                        </td>
+                    </tr>
+                </tfoot>
+                {% endif %}
+
             </table>
 
         </div>
@@ -721,49 +834,133 @@
 
 
     <!-- =========================================
-         SUMMARY
+         DISPATCH REPORT
     ========================================= -->
 
-    <div class="row g-3 mt-3">
+    <div class="section-header">
 
+        <h5>
+            Dispatch Report
+        </h5>
 
-        <div class="col-12 col-sm-6 col-md-4">
+        <span>
+            How the charged amount is worked out
+        </span>
 
-            <div class="summary-card">
+    </div>
 
-                <div class="summary-label">
-                    Total Products
+    <div class="report-card">
+
+        {% if is_pending %}
+
+            <div class="alert alert-warning mb-0">
+                This dispatch is <strong>waiting for your approval</strong>.
+                Dispatched value is
+                <strong>Rs. {{ totals.dispatched_amount|floatformat:2|intcomma }}</strong>
+                for {{ totals.dispatched_qty }} units across {{ items|length }}
+                product{{ items|length|pluralize }}.
+                The amount charged to you is set when you approve it: only the
+                quantity you receive is charged.
+            </div>
+
+        {% else %}
+
+            <div class="row g-3 mb-4">
+                <div class="col-6 col-md-3">
+                    <div class="report-stat">
+                        <div class="label">Products</div>
+                        <div class="value">{{ items|length }}</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="report-stat">
+                        <div class="label">Units Dispatched</div>
+                        <div class="value">{{ totals.dispatched_qty }}</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="report-stat">
+                        <div class="label">Units Received</div>
+                        <div class="value text-success">{{ totals.received_qty }}</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="report-stat">
+                        <div class="label">Units Not Received</div>
+                        <div class="value text-danger">{{ totals.not_received_qty }}</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row g-4">
+
+                <div class="col-lg-6">
+
+                    <h6 class="fw-bold mb-2">Amount Calculation</h6>
+
+                    <div class="table-responsive">
+                    <table class="table report-table">
+                        <tbody>
+                            <tr>
+                                <td>Dispatched by company</td>
+                                <td class="text-end text-muted">{{ totals.dispatched_qty }} units</td>
+                                <td class="text-end fw-bold">Rs. {{ totals.dispatched_amount|floatformat:2|intcomma }}</td>
+                            </tr>
+                            <tr class="report-minus">
+                                <td>Less: Wasted <span class="report-note">(not charged)</span></td>
+                                <td class="text-end">{{ totals.wasted_qty }} units</td>
+                                <td class="text-end">- Rs. {{ totals.wasted_amount|floatformat:2|intcomma }}</td>
+                            </tr>
+                            <tr class="report-minus">
+                                <td>Less: Leakage <span class="report-note">(not charged)</span></td>
+                                <td class="text-end">{{ totals.leakage_qty }} units</td>
+                                <td class="text-end">- Rs. {{ totals.leakage_amount|floatformat:2|intcomma }}</td>
+                            </tr>
+                            <tr class="report-minus">
+                                <td>Less: Returned to company</td>
+                                <td class="text-end">{{ totals.returned_qty }} units</td>
+                                <td class="text-end">- Rs. {{ totals.returned_amount|floatformat:2|intcomma }}</td>
+                            </tr>
+                            <tr class="report-result">
+                                <td>Charged to you</td>
+                                <td class="text-end">{{ totals.received_qty }} units</td>
+                                <td class="text-end">Rs. {{ dispatch.charged_amount|floatformat:2|intcomma }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    </div>
+
+                    <div class="report-note mt-2">
+                        Rs. {{ totals.not_charged_amount|floatformat:2|intcomma }} was not charged
+                        for goods you did not receive. Received units were added to your stock.
+                    </div>
+
                 </div>
 
-                <div class="summary-value">
+                <div class="col-lg-6">
 
-                    {{ items|length }}
+                    <h6 class="fw-bold mb-2">Product-wise Summary</h6>
+
+                    <ul class="product-lines ps-3 mb-0">
+                        {% for item in items %}
+                        <li>
+                            <strong>{{ item.product.name }}</strong>:
+                            {{ item.dispatched_qty }} dispatched,
+                            <span class="text-success">{{ item.received_qty }} received</span>{% if item.damaged_qty > 0 %},
+                            <span class="text-danger">{{ item.damaged_qty }} wasted</span>{% endif %}{% if item.leakage_qty > 0 %},
+                            <span class="text-danger">{{ item.leakage_qty }} leakage</span>{% endif %}{% if item.returned_qty > 0 %},
+                            <span class="text-warning-emphasis">{{ item.returned_qty }} returned</span>{% endif %}.
+                            Charged {{ item.received_qty }} &times; Rs. {{ item.rate|floatformat:2|intcomma }}
+                            = <strong>Rs. {{ item.charged|floatformat:2|intcomma }}</strong>
+                        </li>
+                        {% endfor %}
+                    </ul>
 
                 </div>
 
             </div>
 
-        </div>
-
-
-        <div class="col-12 col-sm-6 col-md-4">
-
-            <div class="summary-card">
-
-                <div class="summary-label">
-                    Dispatch Amount
-                </div>
-
-                <div class="summary-value">
-
-                    Rs.
-                    {{ dispatch.total_amount|default:"0.00"|floatformat:2 }}
-
-                </div>
-
-            </div>
-
-        </div>
+        {% endif %}
 
     </div>
 

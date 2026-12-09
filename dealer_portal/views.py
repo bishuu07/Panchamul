@@ -613,9 +613,58 @@ def dealer_dispatch_detail(request, dispatch_id):
         dealer=dealer
     )
 
-    items = dispatch.items.select_related(
-        'product'
-    ).all()
+    items = list(
+        dispatch.items.select_related(
+            'product'
+        ).all()
+    )
+
+    # Per-product charge and the totals for the dispatch report.
+    # The dealer is charged received qty x rate (see
+    # inventory/dispatch_receipt.py); wasted, leakage and returns are not.
+    is_pending = dispatch.status == 'PENDING'
+
+    zero = Decimal('0')
+    totals = {
+        key: zero
+        for key in (
+            'dispatched_qty', 'received_qty', 'wasted_qty',
+            'leakage_qty', 'returned_qty', 'dispatched_amount',
+            'charged_amount', 'wasted_amount', 'leakage_amount',
+            'returned_amount',
+        )
+    }
+
+    for item in items:
+        rate = item.rate or zero
+
+        item.charged = (item.received_qty or zero) * rate
+        item.wasted_amount = (item.damaged_qty or zero) * rate
+        item.leakage_amount = (item.leakage_qty or zero) * rate
+        item.returned_amount = (item.returned_qty or zero) * rate
+
+        totals['dispatched_qty'] += item.dispatched_qty or zero
+        totals['received_qty'] += item.received_qty or zero
+        totals['wasted_qty'] += item.damaged_qty or zero
+        totals['leakage_qty'] += item.leakage_qty or zero
+        totals['returned_qty'] += item.returned_qty or zero
+        totals['dispatched_amount'] += item.amount or zero
+        totals['charged_amount'] += item.charged
+        totals['wasted_amount'] += item.wasted_amount
+        totals['leakage_amount'] += item.leakage_amount
+        totals['returned_amount'] += item.returned_amount
+
+    totals['not_received_qty'] = (
+        totals['wasted_qty']
+        + totals['leakage_qty']
+        + totals['returned_qty']
+    )
+
+    totals['not_charged_amount'] = (
+        totals['wasted_amount']
+        + totals['leakage_amount']
+        + totals['returned_amount']
+    )
 
     return render(
         request,
@@ -623,6 +672,8 @@ def dealer_dispatch_detail(request, dispatch_id):
         {
             'dispatch': dispatch,
             'items': items,
+            'is_pending': is_pending,
+            'totals': totals,
         }
     )
 
