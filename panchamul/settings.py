@@ -197,7 +197,7 @@ USE_TZ = True
 
 
 
-EMAIL_HOST_USER = os.environ.get('GMAIL_ADDRESS', 'bishalregmi7565@gmail.com')
+EMAIL_HOST_USER = os.environ.get('GMAIL_ADDRESS', 'rajbhandariandsonsbeverage@gmail.com')
 
 # Google shows app passwords in groups of four; spaces are not part of it.
 EMAIL_HOST_PASSWORD = os.environ.get('GMAIL_APP_PASSWORD', '').replace(' ', '')
