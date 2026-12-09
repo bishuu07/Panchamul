@@ -1198,6 +1198,7 @@ def _create_dealer_sales_return(
     # Save Return
     # -----------------------------
     sales_return.total_return_amount = total_return
+    sales_return.refund_amount = max(total_return - sale.due_amount, Decimal("0"))
     sales_return.save()
 
     # -----------------------------

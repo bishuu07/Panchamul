@@ -113,9 +113,71 @@ function addItem() {
     document.getElementById('rate').value = '';
 }
 
+let editingIndex = null;
+
 function removeItem(index) {
     items.splice(index, 1);
+    editingIndex = null;
     renderTable();
+}
+
+function editItem(index) {
+    editingIndex = index;
+    renderTable();
+}
+
+function cancelEdit() {
+    editingIndex = null;
+    renderTable();
+}
+
+function saveEdit(index, tr) {
+
+    let select = tr.querySelector('select');
+    let qty = tr.querySelector('.edit-qty').value;
+    let rate = tr.querySelector('.edit-rate').value;
+
+    if (qty === '' || rate === '' || parseFloat(qty) <= 0 || parseFloat(rate) < 0) {
+        alert('Enter quantity and rate');
+        return;
+    }
+
+    items[index] = {
+        product: select.value,
+        product_name: select.options[select.selectedIndex].dataset.name,
+        quantity: qty,
+        rate: rate
+    };
+
+    editingIndex = null;
+    renderTable();
+}
+
+function cell(tr, value, cls) {
+    let td = document.createElement('td');
+    if (value instanceof Node) td.appendChild(value); else td.textContent = value;
+    if (cls) td.className = cls;
+    tr.appendChild(td);
+    return td;
+}
+
+function button(label, cls, onclick) {
+    let btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn btn-sm ' + cls + ' me-1';
+    btn.textContent = label;
+    btn.onclick = onclick;
+    return btn;
+}
+
+function numberInput(value, cls) {
+    let input = document.createElement('input');
+    input.type = 'number';
+    input.step = '0.01';
+    input.min = '0';
+    input.value = value;
+    input.className = 'form-control form-control-sm text-end ' + cls;
+    return input;
 }
 
 function renderTable() {
@@ -131,21 +193,53 @@ function renderTable() {
 
         let tr = document.createElement('tr');
 
-        [item.product_name, item.quantity, item.rate, amount.toFixed(2)].forEach(function (value, i) {
-            let td = document.createElement('td');
-            td.textContent = value;
-            if (i > 0) td.className = 'text-end';
-            tr.appendChild(td);
-        });
+        if (index === editingIndex) {
 
-        let td = document.createElement('td');
-        let btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'btn btn-sm btn-outline-danger';
-        btn.textContent = 'Remove';
-        btn.onclick = function () { removeItem(index); };
-        td.appendChild(btn);
-        tr.appendChild(td);
+            let select = document.getElementById('product').cloneNode(true);
+            select.removeAttribute('id');
+            select.className = 'form-select form-select-sm';
+            select.value = item.product;
+
+            let qty = numberInput(item.quantity, 'edit-qty');
+            let rate = numberInput(item.rate, 'edit-rate');
+            let amountCell;
+
+            function updateAmount() {
+                let a = (parseFloat(qty.value) || 0) * (parseFloat(rate.value) || 0);
+                amountCell.textContent = a.toFixed(2);
+            }
+
+            cell(tr, select);
+            cell(tr, qty);
+            cell(tr, rate);
+            amountCell = cell(tr, amount.toFixed(2), 'text-end');
+            qty.oninput = updateAmount;
+            rate.oninput = updateAmount;
+
+            [qty, rate].forEach(function (input) {
+                input.onkeydown = function (e) {
+                    if (e.key === 'Enter') { e.preventDefault(); saveEdit(index, tr); }
+                    if (e.key === 'Escape') { cancelEdit(); }
+                };
+            });
+
+            let actions = cell(tr, '', 'text-nowrap');
+            actions.appendChild(button('Save', 'btn-primary', function () { saveEdit(index, tr); }));
+            actions.appendChild(button('Cancel', 'btn-outline-secondary', cancelEdit));
+
+            body.appendChild(tr);
+            qty.focus();
+            return;
+        }
+
+        cell(tr, item.product_name);
+        cell(tr, item.quantity, 'text-end');
+        cell(tr, item.rate, 'text-end');
+        cell(tr, amount.toFixed(2), 'text-end');
+
+        let actions = cell(tr, '', 'text-nowrap');
+        actions.appendChild(button('Edit', 'btn-outline-primary', function () { editItem(index); }));
+        actions.appendChild(button('Remove', 'btn-outline-danger', function () { removeItem(index); }));
 
         body.appendChild(tr);
     });
@@ -155,6 +249,10 @@ function renderTable() {
 }
 
 function prepareItems() {
+    if (editingIndex !== null) {
+        alert('Save or cancel the product you are editing first.');
+        return false;
+    }
     if (items.length === 0) {
         alert('Please add at least one product.');
         return false;

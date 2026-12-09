@@ -204,6 +204,15 @@ class DealerSalesReturn(models.Model):
         default=0
     )
 
+    # Cash handed back to the customer: the part of the return that was
+    # more than what they still owed on the sale. The rest only reduced
+    # their credit, so it never was money received.
+    refund_amount = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        default=0
+    )
+
     created_at = models.DateTimeField(
         auto_now_add=True
     )

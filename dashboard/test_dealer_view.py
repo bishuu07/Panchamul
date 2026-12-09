@@ -118,43 +118,84 @@ class DealerSummaryTests(TestCase):
 class DealerOwnDashboardTests(DealerSummaryTests):
     """The dealer's own dashboard: today's figures and the sales overview."""
 
-    def test_today_includes_dues_collected(self):
-        from dealer_portal.models import DealerCustomerPayment
-
-        # An old due paid today counts in today's total, not in sales.
-        DealerCustomerPayment.objects.create(dealer=self.dealer, customer=self.customer,
-                                             amount=70, payment_date=TODAY)
-
+    def login_dealer(self):
         self.client.login(username='ktm', password='pw')
+
+    def today(self):
+        return self.client.get(reverse('dealer_dashboard')).context['t']
+
+    def test_credit_not_counted_as_sales(self):
+        # setUp: counter invoice 250 with 50 paid, vehicle cash 100 /
+        # Fonepay 40 / credit 60. Only money received counts.
+        self.login_dealer()
         r = self.client.get(reverse('dealer_dashboard'))
         self.assertEqual(r.status_code, 200)
         t = r.context['t']
-        self.assertEqual(t['counter'], 250)
-        self.assertEqual(t['vehicle'], 200)
+        self.assertEqual(t['counter'], 50)
+        self.assertEqual(t['counter_credit'], 200)
+        self.assertEqual(t['vehicle'], 140)
         self.assertEqual(t['vehicle_fonepay'], 40)
-        self.assertEqual(t['dues'], 70)
-        self.assertEqual(t['sales'], 450)
-        self.assertEqual(t['total'], 520)
-        # Received: counter paid 50 + vehicle cash 100 + Fonepay 40 + dues 70.
-        self.assertEqual(t['received'], 260)
-        # Credit: counter 200 unpaid + vehicle credit 60.
+        self.assertEqual(t['vehicle_credit'], 60)
+        self.assertEqual(t['dues'], 0)
+        self.assertEqual(t['sales'], 190)
+        self.assertEqual(t['total'], 190)
+        # Credit: counter 200 unpaid + vehicle credit 60, kept in ledger.
         self.assertEqual(t['credit_given'], 260)
 
+    def test_credit_sale_paid_same_day_counts_once(self):
+        """Sold 5000 on credit, customer pays 3 hours later the same day:
+        today's sales go up by 5000 once, not 10000."""
+        from dealer_portal.models import DealerCustomerPayment
+
+        self.login_dealer()
+        before = self.today()['sales']
+
+        DealerSale.objects.create(dealer=self.dealer, customer=self.customer, invoice_no='C2',
+                                  sale_date=TODAY, total_amount=5000, paid_amount=0,
+                                  due_amount=5000)
+        self.assertEqual(self.today()['sales'], before)
+        self.assertEqual(self.today()['credit_given'], 260 + 5000)
+
+        DealerCustomerPayment.objects.create(dealer=self.dealer, customer=self.customer,
+                                             amount=5000, payment_date=TODAY)
+        t = self.today()
+        self.assertEqual(t['sales'], before + 5000)
+        self.assertEqual(t['dues'], 5000)
+
+    def test_vehicle_credit_counts_when_paid(self):
+        from dealer_portal.models import DealerCustomerPayment
+
+        self.login_dealer()
+        before = self.today()['sales']
+        # The 60 vehicle credit is paid today.
+        DealerCustomerPayment.objects.create(dealer=self.dealer, customer=self.customer,
+                                             amount=60, payment_date=TODAY)
+        self.assertEqual(self.today()['sales'], before + 60)
+
     def test_overview_ranges(self):
-        self.client.login(username='ktm', password='pw')
+        self.login_dealer()
         for choice in ('week', 'month', 'year'):
             r = self.client.get(reverse('dealer_dashboard') + f'?range={choice}')
             self.assertEqual(r.status_code, 200, choice)
-            self.assertEqual(r.context['range_totals']['sales'], 450, choice)
-            self.assertEqual(r.context['series'][-1]['total'] if choice != 'year' else 450,
-                             450, choice)
+            self.assertEqual(r.context['range_totals']['sales'], 190, choice)
+            self.assertEqual(r.context['range_totals']['total'], 190, choice)
+            if choice != 'year':
+                self.assertEqual(r.context['series'][-1]['total'], 190, choice)
 
-    def test_returns_reduce_counter_sales(self):
+    def test_only_refunded_part_of_return_reduces_counter(self):
         from dealer_portal.models import DealerSalesReturn
         sale = DealerSale.objects.get()
+        # A return of 30 on a sale with 200 still due only lowers the due:
+        # no cash went back, so counter sales stay 50.
         DealerSalesReturn.objects.create(dealer=self.dealer, sale=sale, return_no='R1',
-                                         return_date=TODAY, total_return_amount=30)
-        self.client.login(username='ktm', password='pw')
-        t = self.client.get(reverse('dealer_dashboard')).context['t']
-        self.assertEqual(t['counter'], 220)
+                                         return_date=TODAY, total_return_amount=30,
+                                         refund_amount=0)
+        self.login_dealer()
+        t = self.today()
+        self.assertEqual(t['counter'], 50)
         self.assertEqual(t['counter_returns'], 30)
+
+        DealerSalesReturn.objects.create(dealer=self.dealer, sale=sale, return_no='R2',
+                                         return_date=TODAY, total_return_amount=20,
+                                         refund_amount=20)
+        self.assertEqual(self.today()['counter'], 30)

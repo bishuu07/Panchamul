@@ -64,7 +64,9 @@ class DailyReportTests(TestCase):
         self.assertEqual((water['loaded'], water['sold'], water['returned'], water['amount']),
                          (38, 31, 7, 620))
         self.assertEqual((v['cash'], v['fonepay'], v['credit']), (420, 250, 200))
-        self.assertEqual(report['summary']['vehicle_sales'], 870)
+        # Credit 200 is not sales until paid: cash 420 + Fonepay 250.
+        self.assertEqual(report['summary']['vehicle_sales'], 670)
+        self.assertEqual(report['summary']['credit_sales'], 200)
 
     def test_counter_cash_and_dues_in_summary(self):
         sale = DealerSale.objects.create(dealer=self.dealer, customer=self.shop, invoice_no='C1',
@@ -75,8 +77,10 @@ class DailyReportTests(TestCase):
         TripExpense.objects.create(trip=vd.trips.first(), expense_date=TODAY, category='FUEL', amount=50)
 
         s = build_daily_report(self.dealer, TODAY)['summary']
-        self.assertEqual(s['total_sales'], 750)
-        self.assertEqual(s['counter_sales'], 500)
+        # Money received: counter paid 300 + vehicle cash 250 + credit
+        # collected 100. The 200 counter credit is not counted.
+        self.assertEqual(s['total_sales'], 650)
+        self.assertEqual(s['counter_sales'], 300)
         self.assertEqual(s['cash_sales'], 550)          # counter paid 300 + vehicle cash 250
         self.assertEqual(s['credit_sales'], 200)
         self.assertEqual(s['dues_collected'], 100)

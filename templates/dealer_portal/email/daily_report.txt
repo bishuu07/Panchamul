@@ -1,12 +1,12 @@
 {% load humanize %}{% autoescape off %}{{ r.dealer.name }} - daily sales report for {{ r.day|date:"l, d M Y" }}
 
-TOTAL SALES: Rs. {{ r.summary.total_sales|floatformat:2|intcomma }}
-  Counter sales:      Rs. {{ r.summary.counter_sales|floatformat:2|intcomma }}
-  Vehicle sales:      Rs. {{ r.summary.vehicle_sales|floatformat:2|intcomma }}
+TOTAL SALES (money received): Rs. {{ r.summary.total_sales|floatformat:2|intcomma }}
+  Counter sales paid: Rs. {{ r.summary.counter_sales|floatformat:2|intcomma }}
+  Vehicle cash+Fonepay: Rs. {{ r.summary.vehicle_sales|floatformat:2|intcomma }}
   Cash sales:         Rs. {{ r.summary.cash_sales|floatformat:2|intcomma }}
   Fonepay:            Rs. {{ r.summary.fonepay|floatformat:2|intcomma }}
-  Credit sales:       Rs. {{ r.summary.credit_sales|floatformat:2|intcomma }}
-  Old dues collected: Rs. {{ r.summary.dues_collected|floatformat:2|intcomma }}
+  Given on credit:    Rs. {{ r.summary.credit_sales|floatformat:2|intcomma }}
+  Credit collected:   Rs. {{ r.summary.dues_collected|floatformat:2|intcomma }}
   Vehicle expenses:   Rs. {{ r.summary.expenses|floatformat:2|intcomma }}
   Cash in hand:       Rs. {{ r.summary.cash_in_hand|floatformat:2|intcomma }}
 

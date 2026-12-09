@@ -135,12 +135,12 @@
 
         <div class="col-12 col-xl-5">
             <div class="panel hero">
-                <div class="label">Today's total (sales + dues collected)</div>
+                <div class="label">Today's sales (money received)</div>
                 <div class="big">Rs. {{ t.total|floatformat:2|intcomma }}</div>
                 <div class="parts">
                     <div class="part"><small>Counter sales</small><strong>Rs. {{ t.counter|floatformat:2|intcomma }}</strong></div>
                     <div class="part"><small>Vehicle sales</small><strong>Rs. {{ t.vehicle|floatformat:2|intcomma }}</strong></div>
-                    <div class="part"><small>Dues collected</small><strong>Rs. {{ t.dues|floatformat:2|intcomma }}</strong></div>
+                    <div class="part"><small>Credit collected</small><strong>Rs. {{ t.dues|floatformat:2|intcomma }}</strong></div>
                 </div>
             </div>
         </div>
@@ -152,7 +152,7 @@
                         <span class="icon"><i class="bi bi-shop"></i></span>
                         <small>Counter sales</small>
                         <div class="value">Rs. {{ t.counter|floatformat:2|intcomma }}</div>
-                        <div class="sub">{{ t.counter_invoices }} invoice{{ t.counter_invoices|pluralize }}{% if t.counter_returns %} · Rs. {{ t.counter_returns|floatformat:2|intcomma }} returned{% endif %}</div>
+                        <div class="sub">Paid on {{ t.counter_invoices }} invoice{{ t.counter_invoices|pluralize }}{% if t.counter_credit %} · Rs. {{ t.counter_credit|floatformat:0|intcomma }} on credit{% endif %}{% if t.counter_refunds %} · Rs. {{ t.counter_refunds|floatformat:0|intcomma }} refunded{% endif %}</div>
                     </div>
                 </div>
                 <div class="col-6">
@@ -160,23 +160,23 @@
                         <span class="icon"><i class="bi bi-truck"></i></span>
                         <small>Vehicle sales</small>
                         <div class="value">Rs. {{ t.vehicle|floatformat:2|intcomma }}</div>
-                        <div class="sub">Cash {{ t.vehicle_cash|floatformat:0|intcomma }} · Fonepay {{ t.vehicle_fonepay|floatformat:0|intcomma }} · Credit {{ t.vehicle_credit|floatformat:0|intcomma }}</div>
+                        <div class="sub">Cash {{ t.vehicle_cash|floatformat:0|intcomma }} · Fonepay {{ t.vehicle_fonepay|floatformat:0|intcomma }}{% if t.vehicle_credit %} · Rs. {{ t.vehicle_credit|floatformat:0|intcomma }} on credit{% endif %}</div>
                     </div>
                 </div>
                 <div class="col-6">
                     <div class="panel stat">
                         <span class="icon"><i class="bi bi-cash-coin"></i></span>
-                        <small>Dues collected</small>
+                        <small>Credit collected</small>
                         <div class="value">Rs. {{ t.dues|floatformat:2|intcomma }}</div>
-                        <div class="sub">{{ t.dues_count }} payment{{ t.dues_count|pluralize }} against old balance</div>
+                        <div class="sub">{{ t.dues_count }} payment{{ t.dues_count|pluralize }} from customers on credit</div>
                     </div>
                 </div>
                 <div class="col-6">
                     <div class="panel stat">
                         <span class="icon"><i class="bi bi-wallet2"></i></span>
-                        <small>Money received today</small>
-                        <div class="value">Rs. {{ t.received|floatformat:2|intcomma }}</div>
-                        <div class="sub">Rs. {{ t.credit_given|floatformat:2|intcomma }} given on credit</div>
+                        <small>Given on credit today</small>
+                        <div class="value">Rs. {{ t.credit_given|floatformat:2|intcomma }}</div>
+                        <div class="sub">In customer ledger · counts as sales when paid</div>
                     </div>
                 </div>
             </div>
@@ -203,12 +203,12 @@
         <div class="range-totals">
             <div><small>Counter sales</small><strong>Rs. {{ range_totals.counter|floatformat:2|intcomma }}</strong></div>
             <div><small>Vehicle sales</small><strong>Rs. {{ range_totals.vehicle|floatformat:2|intcomma }}</strong></div>
-            <div><small>Dues collected</small><strong>Rs. {{ range_totals.dues|floatformat:2|intcomma }}</strong></div>
+            <div><small>Credit collected</small><strong>Rs. {{ range_totals.dues|floatformat:2|intcomma }}</strong></div>
             <div class="grand"><small>Total</small><strong>Rs. {{ range_totals.total|floatformat:2|intcomma }}</strong></div>
         </div>
 
         <div class="chart-wrap">
-        {% if not range_totals.total %}<div class="chart-empty">No sales or collections in this period yet.</div>{% endif %}
+        {% if not range_totals.total %}<div class="chart-empty">No money received in this period yet.</div>{% endif %}
         <div class="chart {% if series|length > 14 %}many{% endif %}" aria-label="Total per {% if monthly %}month{% else %}day{% endif %}">
             {% for r in series %}
             <div class="col {% if not monthly and r.date == today %}today{% endif %}" tabindex="0">
@@ -217,7 +217,7 @@
                     <strong>{% if monthly %}{{ r.date|date:"M Y" }}{% else %}{{ r.date|date:"D, d M" }}{% endif %}</strong><br>
                     Counter: Rs. {{ r.counter|floatformat:2|intcomma }}<br>
                     Vehicle: Rs. {{ r.vehicle|floatformat:2|intcomma }}<br>
-                    Dues collected: Rs. {{ r.dues|floatformat:2|intcomma }}<br>
+                    Credit collected: Rs. {{ r.dues|floatformat:2|intcomma }}<br>
                     <strong>Total: Rs. {{ r.total|floatformat:2|intcomma }}</strong>
                 </div>
             </div>
@@ -229,14 +229,14 @@
             {% endfor %}
         </div>
         </div>
-        <div class="chart-note">Bars show the total (sales + dues collected) per {% if monthly %}month{% else %}day{% endif %}. Hover or tap a bar for the breakdown.</div>
+        <div class="chart-note">Bars show sales per {% if monthly %}month{% else %}day{% endif %}, counted when the money is received (credit counts on the day it is paid). Hover or tap a bar for the breakdown.</div>
 
         <details class="mt-2">
             <summary class="small text-primary" style="cursor:pointer;">Show as table</summary>
             <div class="table-responsive mt-2">
             <table class="table table-sm align-middle mb-0">
                 <thead class="table-light">
-                    <tr><th>{% if monthly %}Month{% else %}Date{% endif %}</th><th class="text-end">Counter</th><th class="text-end">Vehicle</th><th class="text-end">Dues collected</th><th class="text-end">Total</th></tr>
+                    <tr><th>{% if monthly %}Month{% else %}Date{% endif %}</th><th class="text-end">Counter</th><th class="text-end">Vehicle</th><th class="text-end">Credit collected</th><th class="text-end">Total</th></tr>
                 </thead>
                 <tbody>
                 {% for r in series %}

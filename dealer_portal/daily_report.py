@@ -7,7 +7,12 @@ dealer's report emails when the last vehicle dispatch of the day closes.
   are combined per product (loaded, sold, bonus, returned, breakage,
   leakage, sponsor, amount), with cash / Fonepay / credit and expenses.
 * Counter: counter sales dated that day, per product, with paid / credit.
-* Dues collected: customer payments dated that day.
+* Credit collected: customer payments dated that day.
+
+Total sales are counted when the money comes in: counter paid (less cash
+refunded on returns) + vehicle cash and Fonepay + credit collected.
+Credit given that day stays in the customer ledger and counts as sales
+on the day the customer pays it.
 * Outstanding (as of now): what customers owe the dealer and what the
   dealer owes the company.
 """
@@ -151,17 +156,22 @@ def _counter_section(dealer, day):
         row['bonus'] += it.bonus_quantity
         row['amount'] += it.amount
 
-    returns = (
+    r = (
         DealerSalesReturn.objects.filter(dealer=dealer, return_date=day)
-        .aggregate(t=Sum('total_return_amount'))['t'] or ZERO
+        .aggregate(t=Sum('total_return_amount'), refund=Sum('refund_amount'))
     )
+    returns = r['t'] or ZERO
+    refunds = r['refund'] or ZERO
 
     return {
         'invoices': sales.count(),
         'gross': total,
         'returns': returns,
+        'refunds': refunds,
         'net': total - returns,
         'paid': paid,
+        # Money actually received at the counter.
+        'received': paid - refunds,
         'credit': max(total - paid, ZERO),
         'items': list(items.values()),
     }
@@ -180,7 +190,8 @@ def build_daily_report(dealer, day):
         .aggregate(t=Sum('amount'))['t'] or ZERO
     )
 
-    cash_sales = counter['paid'] + vehicle_totals['cash']
+    cash_sales = counter['received'] + vehicle_totals['cash']
+    vehicle_received = vehicle_totals['cash'] + vehicle_totals['fonepay']
 
     return {
         'dealer': dealer,
@@ -192,9 +203,10 @@ def build_daily_report(dealer, day):
         'counter': counter,
         'dues': dues,
         'summary': {
-            'total_sales': counter['net'] + vehicle_totals['sales'],
-            'counter_sales': counter['net'],
-            'vehicle_sales': vehicle_totals['sales'],
+            # Money received: credit given today is not in it.
+            'total_sales': counter['received'] + vehicle_received + dues,
+            'counter_sales': counter['received'],
+            'vehicle_sales': vehicle_received,
             'cash_sales': cash_sales,
             'fonepay': vehicle_totals['fonepay'],
             'credit_sales': counter['credit'] + vehicle_totals['credit'],

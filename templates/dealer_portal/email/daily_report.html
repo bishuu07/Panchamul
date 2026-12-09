@@ -19,19 +19,19 @@
 
     <!-- Summary -->
     <tr><td style="padding:16px 14px 4px;">
-        <div style="font-size:13px;color:#6b7280;">Total sales</div>
+        <div style="font-size:13px;color:#6b7280;">Total sales (money received)</div>
         <div style="font-size:28px;font-weight:bold;">Rs. {{ r.summary.total_sales|floatformat:2|intcomma }}</div>
     </td></tr>
     <tr><td style="padding:8px 14px 4px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;border-collapse:collapse;">
-            <tr><td style="padding:6px 0;border-bottom:1px solid #f3f4f6;">Counter sales</td><td align="right" style="white-space:nowrap;padding:6px 0 6px 8px;border-bottom:1px solid #f3f4f6;">Rs. {{ r.summary.counter_sales|floatformat:2|intcomma }}</td></tr>
-            <tr><td style="padding:6px 0;border-bottom:1px solid #f3f4f6;">Vehicle sales</td><td align="right" style="white-space:nowrap;padding:6px 0 6px 8px;border-bottom:1px solid #f3f4f6;">Rs. {{ r.summary.vehicle_sales|floatformat:2|intcomma }}</td></tr>
+            <tr><td style="padding:6px 0;border-bottom:1px solid #f3f4f6;">Counter sales <span style="color:#6b7280;font-size:12px;">(paid)</span></td><td align="right" style="white-space:nowrap;padding:6px 0 6px 8px;border-bottom:1px solid #f3f4f6;">Rs. {{ r.summary.counter_sales|floatformat:2|intcomma }}</td></tr>
+            <tr><td style="padding:6px 0;border-bottom:1px solid #f3f4f6;">Vehicle sales <span style="color:#6b7280;font-size:12px;">(cash + Fonepay)</span></td><td align="right" style="white-space:nowrap;padding:6px 0 6px 8px;border-bottom:1px solid #f3f4f6;">Rs. {{ r.summary.vehicle_sales|floatformat:2|intcomma }}</td></tr>
             <tr><td style="padding:6px 0;border-bottom:1px solid #f3f4f6;"><strong>Cash sales</strong> <span style="color:#6b7280;font-size:12px;">(counter paid + vehicle cash)</span></td><td align="right" style="white-space:nowrap;padding:6px 0 6px 8px;border-bottom:1px solid #f3f4f6;"><strong>Rs. {{ r.summary.cash_sales|floatformat:2|intcomma }}</strong></td></tr>
             <tr><td style="padding:6px 0;border-bottom:1px solid #f3f4f6;">Fonepay</td><td align="right" style="white-space:nowrap;padding:6px 0 6px 8px;border-bottom:1px solid #f3f4f6;">Rs. {{ r.summary.fonepay|floatformat:2|intcomma }}</td></tr>
-            <tr><td style="padding:6px 0;border-bottom:1px solid #f3f4f6;">Credit sales</td><td align="right" style="white-space:nowrap;padding:6px 0 6px 8px;border-bottom:1px solid #f3f4f6;">Rs. {{ r.summary.credit_sales|floatformat:2|intcomma }}</td></tr>
-            <tr><td style="padding:6px 0;border-bottom:1px solid #f3f4f6;">Old dues collected</td><td align="right" style="white-space:nowrap;padding:6px 0 6px 8px;border-bottom:1px solid #f3f4f6;">Rs. {{ r.summary.dues_collected|floatformat:2|intcomma }}</td></tr>
+            <tr><td style="padding:6px 0;border-bottom:1px solid #f3f4f6;">Credit collected</td><td align="right" style="white-space:nowrap;padding:6px 0 6px 8px;border-bottom:1px solid #f3f4f6;">Rs. {{ r.summary.dues_collected|floatformat:2|intcomma }}</td></tr>
+            <tr><td style="padding:6px 0;border-bottom:1px solid #f3f4f6;">Given on credit <span style="color:#6b7280;font-size:12px;">(in ledger, not counted yet)</span></td><td align="right" style="white-space:nowrap;padding:6px 0 6px 8px;border-bottom:1px solid #f3f4f6;">Rs. {{ r.summary.credit_sales|floatformat:2|intcomma }}</td></tr>
             <tr><td style="padding:6px 0;border-bottom:1px solid #f3f4f6;">Vehicle expenses</td><td align="right" style="white-space:nowrap;padding:6px 0 6px 8px;border-bottom:1px solid #f3f4f6;">− Rs. {{ r.summary.expenses|floatformat:2|intcomma }}</td></tr>
-            <tr><td style="padding:8px 0;"><strong>Cash in hand</strong> <span style="color:#6b7280;font-size:12px;">(cash sales + dues − expenses)</span></td><td align="right" style="white-space:nowrap;padding:8px 0 8px 8px;"><strong>Rs. {{ r.summary.cash_in_hand|floatformat:2|intcomma }}</strong></td></tr>
+            <tr><td style="padding:8px 0;"><strong>Cash in hand</strong> <span style="color:#6b7280;font-size:12px;">(cash sales + credit collected − expenses)</span></td><td align="right" style="white-space:nowrap;padding:8px 0 8px 8px;"><strong>Rs. {{ r.summary.cash_in_hand|floatformat:2|intcomma }}</strong></td></tr>
         </table>
     </td></tr>
 

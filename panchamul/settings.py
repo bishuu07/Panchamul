@@ -50,7 +50,7 @@ def _env_list(name, default):
 
 ALLOWED_HOSTS = _env_list(
     'ALLOWED_HOSTS',
-    'localhost,127.0.0.1,flexuosely-unreprimanding-patrica.ngrok-free.dev',
+    'localhost,127.0.0.1,flexuosely-unreprimanding-patrica.ngrok-free.dev', 
 )
 CSRF_TRUSTED_ORIGINS = _env_list(
     'CSRF_TRUSTED_ORIGINS',
