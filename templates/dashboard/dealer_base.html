@@ -245,6 +245,33 @@
 
 
         /* =========================================================
+           PAGE TOP BAR (menu search)
+        ========================================================= */
+
+        .portal-topbar {
+            background: white;
+            padding: 10px 14px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,.08);
+            margin-bottom: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .portal-topbar .who {
+            color: #374151;
+            font-size: 14px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            min-width: 0;
+        }
+
+
+        /* =========================================================
            CARD
         ========================================================= */
 
@@ -630,6 +657,8 @@
 
 </div>
 
+{% include 'partials/sidebar_keep_position.html' with portal='dealer' %}
+
 
 
 <!-- =========================================================
@@ -637,6 +666,15 @@
 ========================================================= -->
 
 <div class="main-content">
+
+    <div class="portal-topbar">
+        {% include 'partials/menu_search.html' %}
+        <div class="who">
+            <i class="bi bi-person-circle text-muted"></i>
+            <strong>{{ request.user.get_full_name|default:request.user.username }}</strong>
+            {% if portal_dealer %}<span class="text-muted">· {{ portal_dealer.name }}</span>{% endif %}
+        </div>
+    </div>
 
     {% if dealer_read_only %}
     <div class="alert alert-info d-flex justify-content-between align-items-center flex-wrap gap-2 py-2">

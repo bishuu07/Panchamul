@@ -1,0 +1,260 @@
+{% comment %}
+Search box for the sidebar menu. Put it in the top bar of a portal
+whose sidebar is <div id="sidebar">. It only lists links that are
+actually in the sidebar, so users never see pages they cannot open.
+
+Keys: "/" or Ctrl+K to focus, arrows to move, Enter to open, Esc to close.
+{% endcomment %}
+<div class="menu-search" id="menuSearchWrap">
+    <i class="bi bi-search menu-search-icon"></i>
+    <input
+        type="search"
+        id="menuSearch"
+        class="form-control form-control-sm menu-search-input"
+        placeholder="Search menu...  ( / )"
+        autocomplete="off"
+        aria-label="Search menu"
+        aria-controls="menuSearchResults"
+        aria-expanded="false"
+    >
+    <div class="menu-search-results" id="menuSearchResults" role="listbox"></div>
+</div>
+
+<style>
+    .menu-search {
+        position: relative;
+        flex: 1 1 260px;
+        max-width: 420px;
+        min-width: 180px;
+    }
+
+    .menu-search-icon {
+        position: absolute;
+        left: 10px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #9ca3af;
+        pointer-events: none;
+        font-size: 14px;
+    }
+
+    .menu-search .menu-search-input {
+        padding-left: 30px;
+        border-radius: 8px;
+        height: 36px;
+    }
+
+    .menu-search-results {
+        display: none;
+        position: absolute;
+        top: calc(100% + 4px);
+        left: 0;
+        right: 0;
+        z-index: 1060;
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        border-radius: 10px;
+        box-shadow: 0 10px 28px rgba(15, 23, 42, .15);
+        max-height: 360px;
+        overflow-y: auto;
+        padding: 4px;
+    }
+
+    .menu-search-results.open {
+        display: block;
+    }
+
+    .menu-search-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 10px;
+        border-radius: 7px;
+        color: #1f2937;
+        text-decoration: none;
+        font-size: 14px;
+    }
+
+    .menu-search-item small {
+        color: #6b7280;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: .03em;
+        white-space: nowrap;
+    }
+
+    .menu-search-item:hover,
+    .menu-search-item.active {
+        background: #eef4ff;
+        color: #0b4fb3;
+    }
+
+    .menu-search-item mark {
+        padding: 0;
+        background: #fff3bf;
+        color: inherit;
+        border-radius: 2px;
+    }
+
+    .menu-search-empty {
+        padding: 10px;
+        color: #6b7280;
+        font-size: 13px;
+    }
+
+    @media (max-width: 767.98px) {
+        .menu-search {
+            max-width: none;
+            flex-basis: 100%;
+            order: 3;
+        }
+        .menu-search .menu-search-input {
+            height: 42px;
+        }
+    }
+</style>
+
+<script>
+(function () {
+    var input = document.getElementById("menuSearch");
+    var box = document.getElementById("menuSearchResults");
+    var sidebar = document.getElementById("sidebar");
+    if (!input || !box || !sidebar) return;
+
+    // ---------- Collect the sidebar links, with their section ----------
+    var entries = [];
+    var section = "";
+    sidebar.querySelectorAll(".menu-title, a[href]").forEach(function (el) {
+        if (el.classList.contains("menu-title")) {
+            section = el.textContent.trim();
+            return;
+        }
+        var text = el.textContent.replace(/\s+/g, " ").trim();
+        var href = el.getAttribute("href");
+        if (!text || !href || href === "#" || /logout/i.test(href)) return;
+        entries.push({ text: text, section: section, href: href });
+    });
+
+    var results = [];
+    var activeIndex = -1;
+
+    function escapeHtml(s) {
+        return s.replace(/[&<>"']/g, function (c) {
+            return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+    }
+
+    function highlight(text, words) {
+        var html = escapeHtml(text);
+        words.forEach(function (w) {
+            if (!w) return;
+            var safe = escapeHtml(w).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            html = html.replace(new RegExp("(" + safe + ")", "ig"), "<mark>$1</mark>");
+        });
+        return html;
+    }
+
+    function search(query) {
+        var q = query.toLowerCase().trim();
+        if (!q) return [];
+        var words = q.split(/\s+/);
+
+        return entries
+            .map(function (e) {
+                var name = e.text.toLowerCase();
+                var hay = name + " " + e.section.toLowerCase();
+                if (!words.every(function (w) { return hay.indexOf(w) !== -1; })) return null;
+                var score = name.indexOf(q) === 0 ? 0
+                          : name.indexOf(q) !== -1 ? 1
+                          : words.every(function (w) { return name.indexOf(w) !== -1; }) ? 2
+                          : 3;
+                return { e: e, score: score };
+            })
+            .filter(Boolean)
+            .sort(function (a, b) { return a.score - b.score; })
+            .slice(0, 12)
+            .map(function (r) { return r.e; });
+    }
+
+    function setActive(i) {
+        var items = box.querySelectorAll(".menu-search-item");
+        items.forEach(function (el) { el.classList.remove("active"); });
+        activeIndex = i;
+        if (items[i]) {
+            items[i].classList.add("active");
+            items[i].scrollIntoView({ block: "nearest" });
+        }
+    }
+
+    function open(show) {
+        box.classList.toggle("open", show);
+        input.setAttribute("aria-expanded", show ? "true" : "false");
+    }
+
+    function render() {
+        var q = input.value;
+        results = search(q);
+        var words = q.toLowerCase().trim().split(/\s+/);
+
+        if (!q.trim()) {
+            box.innerHTML = "";
+            open(false);
+            return;
+        }
+
+        if (!results.length) {
+            box.innerHTML = '<div class="menu-search-empty">No menu item matches "' + escapeHtml(q.trim()) + '".</div>';
+            open(true);
+            activeIndex = -1;
+            return;
+        }
+
+        box.innerHTML = results.map(function (e) {
+            return '<a class="menu-search-item" role="option" href="' + escapeHtml(e.href) + '">' +
+                   '<span>' + highlight(e.text, words) + '</span>' +
+                   (e.section ? '<small>' + escapeHtml(e.section) + '</small>' : '') +
+                   '</a>';
+        }).join("");
+        open(true);
+        setActive(0);
+    }
+
+    input.addEventListener("input", render);
+    input.addEventListener("focus", function () { if (input.value.trim()) render(); });
+
+    input.addEventListener("keydown", function (e) {
+        var count = results.length;
+        if (e.key === "ArrowDown" && count) {
+            e.preventDefault();
+            setActive((activeIndex + 1) % count);
+        } else if (e.key === "ArrowUp" && count) {
+            e.preventDefault();
+            setActive((activeIndex - 1 + count) % count);
+        } else if (e.key === "Enter") {
+            e.preventDefault();
+            var target = results[activeIndex >= 0 ? activeIndex : 0];
+            if (target) window.location.href = target.href;
+        } else if (e.key === "Escape") {
+            input.value = "";
+            render();
+            input.blur();
+        }
+    });
+
+    document.addEventListener("click", function (e) {
+        if (!document.getElementById("menuSearchWrap").contains(e.target)) open(false);
+    });
+
+    // "/" or Ctrl+K focuses the search, unless the user is typing somewhere.
+    document.addEventListener("keydown", function (e) {
+        var tag = (document.activeElement && document.activeElement.tagName) || "";
+        var typing = /INPUT|TEXTAREA|SELECT/.test(tag) || (document.activeElement && document.activeElement.isContentEditable);
+        if ((e.key === "/" && !typing) || ((e.ctrlKey || e.metaKey) && (e.key === "k" || e.key === "K"))) {
+            e.preventDefault();
+            input.focus();
+            input.select();
+        }
+    });
+})();
+</script>

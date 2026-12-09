@@ -1,0 +1,63 @@
+{% comment %}
+Include right after the closing tag of <div id="sidebar">. It runs
+before the page is painted, so the menu opens where the user left it
+instead of jumping back to the top. It also marks the link for the
+current page as active and makes sure it is visible.
+
+    {% include 'partials/sidebar_keep_position.html' with portal='company' %}
+{% endcomment %}
+<style>
+    .sidebar a.active {
+        background: rgba(255, 255, 255, .14);
+        font-weight: 700;
+        box-shadow: inset 3px 0 0 #60a5fa;
+    }
+</style>
+<script>
+(function () {
+    var sidebar = document.getElementById("sidebar");
+    if (!sidebar) return;
+
+    var key = "sidebarScroll:{{ portal|default:'app' }}";
+
+    // ---------- Mark the current page's link ----------
+    var here = window.location.pathname;
+    var best = null, bestLen = 0;
+    sidebar.querySelectorAll("a[href]").forEach(function (a) {
+        var path = a.pathname;
+        if (!path || path === "/") return;
+        if (here === path) { best = a; bestLen = Infinity; return; }
+        // Sub-pages (e.g. /sales/12/) highlight their list link.
+        if (bestLen !== Infinity && here.indexOf(path) === 0 && path.length > bestLen) {
+            best = a; bestLen = path.length;
+        }
+    });
+    if (best) best.classList.add("active");
+
+    // ---------- Restore the scroll position ----------
+    var saved = null;
+    try { saved = localStorage.getItem(key); } catch (e) {}
+    if (saved !== null) sidebar.scrollTop = parseInt(saved, 10) || 0;
+
+    // Keep the active link in view if the saved spot hides it.
+    if (best) {
+        var top = best.offsetTop, bottom = top + best.offsetHeight;
+        var logo = sidebar.querySelector(".logo");
+        var header = logo ? logo.offsetHeight : 0;
+        if (top < sidebar.scrollTop + header || bottom > sidebar.scrollTop + sidebar.clientHeight) {
+            sidebar.scrollTop = Math.max(0, top - sidebar.clientHeight / 3);
+        }
+    }
+
+    function save() {
+        try { localStorage.setItem(key, String(sidebar.scrollTop)); } catch (e) {}
+    }
+    var timer = null;
+    sidebar.addEventListener("scroll", function () {
+        clearTimeout(timer);
+        timer = setTimeout(save, 100);
+    });
+    sidebar.addEventListener("click", save);
+    window.addEventListener("pagehide", save);
+})();
+</script>

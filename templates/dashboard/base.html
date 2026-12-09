@@ -663,6 +663,8 @@
 
 </div>
 
+{% include 'partials/sidebar_keep_position.html' with portal='company' %}
+
 <div class="content">
 
     <div class="topbar">
@@ -676,6 +678,8 @@
                 <small class="text-muted ms-1 role">{{ request.user.get_role_display|default:request.user.role }}</small>
             </div>
         </div>
+
+        {% include 'partials/menu_search.html' %}
 
         <div class="actions">
 
@@ -754,18 +758,10 @@ document.addEventListener("DOMContentLoaded", function () {
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") setMenu(false); });
     window.addEventListener("resize", function () { if (window.innerWidth >= 992) setMenu(false); });
 
-    // ---------- Keep the sidebar scroll position between pages ----------
-    try {
-        var saved = localStorage.getItem("sidebarScrollPosition");
-        if (saved !== null) sidebar.scrollTop = parseInt(saved, 10);
-    } catch (e) {}
-    function savePosition() {
-        try { localStorage.setItem("sidebarScrollPosition", sidebar.scrollTop); } catch (e) {}
-    }
-    sidebar.addEventListener("scroll", savePosition);
+    // Scroll position and the active link are handled by
+    // partials/sidebar_keep_position.html, right after the sidebar.
     sidebar.querySelectorAll("a").forEach(function (link) {
         link.addEventListener("click", function () {
-            savePosition();
             if (window.innerWidth < 992) setMenu(false);
         });
     });
