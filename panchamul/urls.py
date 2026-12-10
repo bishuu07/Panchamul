@@ -18,6 +18,7 @@ from django.contrib import admin
 from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
+from django.http import JsonResponse
 
 urlpatterns = [
 
@@ -31,6 +32,7 @@ urlpatterns = [
     path('dashboard/', include('dashboard.urls')),
     path('dealers/', include('dealers.urls')),
     path( 'inventory/', include('inventory.urls')),
+    path('manifest.json', lambda r : JsonResponse({"theme_color":"#8936FF","background_color":"#2EC6FE","icons":[{"purpose":"maskable","sizes":"512x512","src":"icon512_maskable.png","type":"image/png"},{"purpose":"any","sizes":"512x512","src":"icon512_rounded.png","type":"image/png"}],"orientation":"any","display":"standalone","dir":"auto","lang":"en-US","name":"panchamul","short_name":"panchamul","start_url":"https://www.panchamul.com/dashboard/super/"})),
     path(
     'sales/',
     include('sales.urls')

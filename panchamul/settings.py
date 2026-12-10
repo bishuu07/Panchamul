@@ -42,6 +42,11 @@ SECRET_KEY = os.environ.get('SECRET_KEY', 'poiuyfd')
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get('DEBUG', 'False').lower() in ('1', 'true', 'yes')
 
+# Pin the primary-key type. Django 6 defaults to BigAutoField but the server
+# runs Django 5.2 (AutoField default); without this, makemigrations on the
+# server generates conflicting "alter id" migrations.
+DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
 
 def _env_list(name, default):
     """Comma-separated env var -> list, e.g. ALLOWED_HOSTS=localhost,127.0.0.1"""
